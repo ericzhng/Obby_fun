@@ -280,9 +280,15 @@ export class ObbyGame {
   }
 
   buildLevelGeometry(lvl) {
+    this.disposeGroup(this.levelGroup);
     while (this.levelGroup.children.length > 0) {
       this.levelGroup.remove(this.levelGroup.children[0]);
     }
+    // Drop leftover particles from the previous run (their geometry/materials are shared)
+    while (this.particleGroup.children.length > 0) {
+      this.particleGroup.remove(this.particleGroup.children[0]);
+    }
+    this.particles = [];
     this.colliders = [];
     this.ladders = [];
     this.spinners = [];
@@ -433,9 +439,10 @@ export class ObbyGame {
       let materials = mat;
       if (!isHazard && !isWall && p.w >= 2 && p.h >= 0.8) {
         // Roblox-style studs on the top face
-        const tex = this.studTex.clone();
-        tex.needsUpdate = true;
-        tex.repeat.set(Math.max(1, Math.round(p.w / 1.2)), Math.max(1, Math.round((p.d || 3.6) / 1.2)));
+        const tex = this.getStudTexture(
+          Math.max(1, Math.round(p.w / 1.2)),
+          Math.max(1, Math.round((p.d || 3.6) / 1.2))
+        );
         const top = mk(tex);
         materials = [mat, mat, top, mat, mat, mat];
         mat.userData.linked = top; // keep fading materials in sync
@@ -518,6 +525,29 @@ export class ObbyGame {
     });
   }
 
+  // One texture per repeat size, shared by every platform and kept across level loads.
+  getStudTexture(rx, ry) {
+    const key = `${rx}x${ry}`;
+    let tex = this.studTexCache.get(key);
+    if (!tex) {
+      tex = this.studTex.clone();
+      tex.needsUpdate = true;
+      tex.repeat.set(rx, ry);
+      this.studTexCache.set(key, tex);
+    }
+    return tex;
+  }
+
+  // Free GPU resources of everything in a group (textures are shared/cached, so left alone).
+  disposeGroup(group) {
+    group.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      const m = o.material;
+      if (Array.isArray(m)) m.forEach((x) => x.dispose());
+      else if (m) m.dispose();
+    });
+  }
+
   makeStudTexture() {
     const c = document.createElement('canvas');
     c.width = c.height = 64;
@@ -542,6 +572,11 @@ export class ObbyGame {
   }
 
   buildEffectAssets() {
+    // Shared resources: created once, never per spawn (avoids leaking GPU buffers)
+    this.burstGeo = new THREE.SphereGeometry(0.09, 6, 6);
+    this.burstMats = new Map();
+    this.debrisGeos = new Map();
+    this.studTexCache = new Map();
     // Speed-streak trail
     this.trailGeo = new THREE.BoxGeometry(0.9, 0.07, 0.07);
     this.trailMats = {
@@ -628,19 +663,27 @@ export class ObbyGame {
     let headMaterials = null;
     if (cfg.headshotDataUrl) {
       if (!this.headTex || this.headTexUrl !== cfg.headshotDataUrl) {
+        this.headTex?.dispose();
+        this.photoMat?.dispose();
         this.headTex = new THREE.TextureLoader().load(cfg.headshotDataUrl);
         this.headTex.colorSpace = THREE.SRGBColorSpace;
         this.headTexUrl = cfg.headshotDataUrl;
+        this.photoMat = new THREE.MeshStandardMaterial({ map: this.headTex, roughness: 0.6 });
       }
       const skinMat = matFor(skin);
-      const photoMat = new THREE.MeshStandardMaterial({ map: this.headTex, roughness: 0.6 });
-      headMaterials = [skinMat, skinMat, skinMat, skinMat, photoMat, skinMat]; // +z face = photo
+      headMaterials = [skinMat, skinMat, skinMat, skinMat, this.photoMat, skinMat]; // +z face = photo
     }
 
     for (const part of parts) {
       const ox = part.ox || 0;
       const oz = part.oz || 0;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(...part.s), part.head && headMaterials ? headMaterials : matFor(part.c));
+      const gkey = part.s.join(',');
+      let geo = this.debrisGeos.get(gkey);
+      if (!geo) {
+        geo = new THREE.BoxGeometry(...part.s);
+        this.debrisGeos.set(gkey, geo);
+      }
+      const m = new THREE.Mesh(geo, part.head && headMaterials ? headMaterials : matFor(part.c));
       m.position.set(this.px + ox, this.py + part.y, oz);
       this.particleGroup.add(m);
       this.particles.push({
@@ -768,10 +811,13 @@ export class ObbyGame {
   spawnBurst(x, y, color, count = 8) {
     count = settings.effects > 0 ? Math.max(1, Math.round(count * settings.effects)) : 0;
     if (count === 0) return;
-    const mat = new THREE.MeshBasicMaterial({ color });
-    const geo = new THREE.SphereGeometry(0.09, 6, 6);
+    let mat = this.burstMats.get(color);
+    if (!mat) {
+      mat = new THREE.MeshBasicMaterial({ color });
+      this.burstMats.set(color, mat);
+    }
     for (let i = 0; i < count; i++) {
-      const m = new THREE.Mesh(geo, mat);
+      const m = new THREE.Mesh(this.burstGeo, mat);
       m.position.set(x, y, (Math.random() - 0.5) * 0.6);
       this.particleGroup.add(m);
       this.particles.push({
