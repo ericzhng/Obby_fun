@@ -11,16 +11,33 @@ export const DEFAULTS = {
   deathBeat: 0.45, // seconds of slow-motion debris before respawning
 };
 
+const LANDING_MODES = ['off', 'subtle', 'full'];
+
+const num = (v, min, max, fallback) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback);
+
+// Validate whatever was stored: unknown keys are dropped, bad values fall back to defaults.
+export function sanitizeSettings(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  return {
+    master: num(r.master, 0, 1, DEFAULTS.master),
+    music: num(r.music, 0, 1, DEFAULTS.music),
+    sfx: num(r.sfx, 0, 1, DEFAULTS.sfx),
+    effects: num(r.effects, 0, 1.5, DEFAULTS.effects),
+    landing: LANDING_MODES.includes(r.landing) ? r.landing : DEFAULTS.landing,
+    camera: num(r.camera, 0.7, 1.3, DEFAULTS.camera),
+    deathBeat: num(r.deathBeat, 0.05, 2, DEFAULTS.deathBeat),
+  };
+}
+
 function load() {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY));
-    return raw && typeof raw === 'object' ? raw : {};
+    return sanitizeSettings(JSON.parse(localStorage.getItem(KEY)));
   } catch {
-    return {};
+    return { ...DEFAULTS };
   }
 }
 
-export const settings = { ...DEFAULTS, ...load() };
+export const settings = load();
 
 export function saveSettings() {
   try {
