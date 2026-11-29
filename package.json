@@ -1,0 +1,17 @@
+{
+  "name": "obby_fun",
+  "version": "1.0.0",
+  "description": "Obby Fun - 3D Parkour & Adventure Obby Game",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --open",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}
