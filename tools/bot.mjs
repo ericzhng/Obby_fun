@@ -240,7 +240,9 @@ export function createBot() {
 
     // ---- airborne ----
     if (!g.onGround) {
-      if (W) {
+      // Only commit to a wall once it is close (or we are already climbing it); a far-off wall
+      // must not cancel a sprint jump.
+      if (W && (st.wall === W.c || W.left - g.px < 4.5)) {
         st.wall = W.c;
         const dir = Math.sign(W.c.x - g.px) || 1;
         g.sprinting = false;
