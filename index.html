@@ -250,6 +250,11 @@
             <input type="range" id="set-sfx" min="0" max="100" step="5" />
           </div>
           <div class="setting-row">
+            <label>Camera distance <span id="val-camera"></span></label>
+            <input type="range" id="set-camera" min="70" max="130" step="5" />
+            <p class="help-text">Lower is closer to the runner, higher shows more of the course ahead.</p>
+          </div>
+          <div class="setting-row">
             <label>Effects intensity</label>
             <div class="pill-row" id="set-effects"></div>
             <p class="help-text">Screen shake, squash &amp; stretch, particles, speed trail, damage tint and finish zoom.</p>
@@ -258,6 +263,11 @@
             <label>Landing indicator</label>
             <div class="pill-row" id="set-landing"></div>
             <p class="help-text">Shows where you will land while in the air. Turn it off for a harder challenge.</p>
+          </div>
+          <div class="setting-row">
+            <label>Death beat length</label>
+            <div class="pill-row" id="set-deathbeat"></div>
+            <p class="help-text">How long the slow-motion break-apart plays before you respawn.</p>
           </div>
           <div class="victory-actions">
             <button id="reset-settings-btn" class="secondary-btn">Reset to defaults</button>

@@ -720,7 +720,7 @@ export class ObbyGame {
       this.callbacks.onDamage?.();
       // Death beat: hide the runner, let debris play in slow motion, then respawn.
       this.dead = true;
-      this.deathTimer = 0.45;
+      this.deathTimer = settings.deathBeat;
       this.character.root.visible = false;
       this.vx = 0;
       this.vy = 0;
@@ -1213,7 +1213,7 @@ export class ObbyGame {
     }
     this.camera.position.x += this.camOffX;
     this.camera.position.y += this.camOffY;
-    this.camera.position.z = 16.5;
+    this.camera.position.z = 16.5 * settings.camera;
     this.camera.lookAt(this.camera.position.x * 0.98 + this.px * 0.02, this.py + 1.5, 0);
   }
 

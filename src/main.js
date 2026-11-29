@@ -476,6 +476,13 @@ const LANDING_OPTIONS = [
   { v: 'full', label: 'Full' },
 ];
 
+const DEATH_OPTIONS = [
+  { v: 0.1, label: 'Instant' },
+  { v: 0.25, label: 'Short' },
+  { v: 0.45, label: 'Normal' },
+  { v: 0.8, label: 'Long' },
+];
+
 function renderSettingPills(containerId, options, key) {
   const el = document.getElementById(containerId);
   el.innerHTML = '';
@@ -493,16 +500,17 @@ function renderSettingPills(containerId, options, key) {
 }
 
 function renderSettings() {
-  ['master', 'music', 'sfx'].forEach((k) => {
+  ['master', 'music', 'sfx', 'camera'].forEach((k) => {
     const input = document.getElementById(`set-${k}`);
     input.value = String(Math.round(settings[k] * 100));
     document.getElementById(`val-${k}`).textContent = `${input.value}%`;
   });
   renderSettingPills('set-effects', EFFECT_OPTIONS, 'effects');
   renderSettingPills('set-landing', LANDING_OPTIONS, 'landing');
+  renderSettingPills('set-deathbeat', DEATH_OPTIONS, 'deathBeat');
 }
 
-['master', 'music', 'sfx'].forEach((k) => {
+['master', 'music', 'sfx', 'camera'].forEach((k) => {
   const input = document.getElementById(`set-${k}`);
   input.addEventListener('input', () => {
     settings[k] = Number(input.value) / 100;
@@ -511,7 +519,7 @@ function renderSettings() {
     sound.applySettings();
   });
   // Play a sample when the slider is released so you can hear the level
-  if (k !== 'music') input.addEventListener('change', () => sound.coin());
+  if (k === 'master' || k === 'sfx') input.addEventListener('change', () => sound.coin());
 });
 
 function openSettings() {

@@ -7,6 +7,8 @@ export const DEFAULTS = {
   sfx: 1, // 0..1
   effects: 1, // 0 (off) .. 1.5 (high): shake, squash, particles, trail, damage tint, finish zoom
   landing: 'full', // 'off' | 'subtle' | 'full'
+  camera: 1, // camera distance multiplier, 0.7 (close) .. 1.3 (far)
+  deathBeat: 0.45, // seconds of slow-motion debris before respawning
 };
 
 function load() {
