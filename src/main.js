@@ -94,28 +94,33 @@ const cluesModal = document.getElementById('clues-modal');
 const cluesList = document.getElementById('clues-list');
 const victoryModal = document.getElementById('victory-modal');
 
+// HUD updates arrive every frame; only touch the DOM when the text actually changed.
+const lastText = new WeakMap();
+function setText(el, text) {
+  if (lastText.get(el) !== text) {
+    lastText.set(el, text);
+    el.textContent = text;
+  }
+}
+let lastBadge = '';
+
 // Initialize Main Game
 const game = new ObbyGame(document.getElementById('game-canvas'), {
   onHudUpdate: (info) => {
-    hudTimer.textContent = formatTime(info.time);
-    hudCheckpoints.textContent = `${info.checkpoints} / ${info.totalCheckpoints}`;
-    hudClues.textContent = `${info.clues} / ${info.totalClues}`;
-    hudCoins.textContent = `${info.coins} / ${info.totalCoins}`;
+    setText(hudTimer, formatTime(info.time));
+    setText(hudCheckpoints, `${info.checkpoints} / ${info.totalCheckpoints}`);
+    setText(hudClues, `${info.clues} / ${info.totalClues}`);
+    setText(hudCoins, `${info.coins} / ${info.totalCoins}`);
 
-    if (info.airJumps > 0) {
-      stateBadge.textContent = '🌀 DOUBLE JUMP READY';
-      stateBadge.classList.remove('hidden');
-    } else if (info.sprinting) {
-      stateBadge.textContent = '⚡ SPRINTING';
-      stateBadge.classList.remove('hidden');
-    } else if (info.wallSliding) {
-      stateBadge.textContent = '🧗 WALL SLIDE';
-      stateBadge.classList.remove('hidden');
-    } else if (info.climbing) {
-      stateBadge.textContent = '🪜 CLIMBING';
-      stateBadge.classList.remove('hidden');
-    } else {
-      stateBadge.classList.add('hidden');
+    let badge = '';
+    if (info.airJumps > 0) badge = '🌀 DOUBLE JUMP READY';
+    else if (info.sprinting) badge = '⚡ SPRINTING';
+    else if (info.wallSliding) badge = '🧗 WALL SLIDE';
+    else if (info.climbing) badge = '🪜 CLIMBING';
+    if (badge !== lastBadge) {
+      lastBadge = badge;
+      stateBadge.textContent = badge;
+      stateBadge.classList.toggle('hidden', badge === '');
     }
   },
   onDamage: () => {
