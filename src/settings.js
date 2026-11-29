@@ -9,9 +9,11 @@ export const DEFAULTS = {
   landing: 'full', // 'off' | 'subtle' | 'full'
   camera: 1, // camera distance multiplier, 0.7 (close) .. 1.3 (far)
   deathBeat: 0.45, // seconds of slow-motion debris before respawning
+  touch: 'auto', // on-screen controls: 'auto' (touch devices only) | 'on' | 'off'
 };
 
 const LANDING_MODES = ['off', 'subtle', 'full'];
+const TOUCH_MODES = ['auto', 'on', 'off'];
 
 const num = (v, min, max, fallback) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback);
 
@@ -26,6 +28,7 @@ export function sanitizeSettings(raw) {
     landing: LANDING_MODES.includes(r.landing) ? r.landing : DEFAULTS.landing,
     camera: num(r.camera, 0.7, 1.3, DEFAULTS.camera),
     deathBeat: num(r.deathBeat, 0.05, 2, DEFAULTS.deathBeat),
+    touch: TOUCH_MODES.includes(r.touch) ? r.touch : DEFAULTS.touch,
   };
 }
 

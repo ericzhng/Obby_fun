@@ -442,11 +442,14 @@ document.getElementById('pause-menu-btn').addEventListener('click', openMenu);
 
 // Touch controls
 const touchControls = document.getElementById('touch-controls');
-const isTouch = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-if (isTouch) {
-  touchControls.classList.remove('hidden');
-  document.querySelector('.hud-bottom-hint').style.display = 'none';
+const coarsePointer = window.matchMedia('(pointer: coarse)');
+function applyTouchControls() {
+  const show = settings.touch === 'on' || (settings.touch === 'auto' && coarsePointer.matches);
+  touchControls.classList.toggle('hidden', !show);
+  document.querySelector('.hud-bottom-hint').style.display = show ? 'none' : '';
 }
+coarsePointer.addEventListener?.('change', applyTouchControls);
+applyTouchControls();
 touchControls.querySelectorAll('[data-key]').forEach((btn) => {
   const code = btn.dataset.key;
   const down = (e) => {
@@ -485,6 +488,11 @@ const LANDING_OPTIONS = [
   { v: 'full', label: 'Full' },
 ];
 
+const TOUCH_OPTIONS = [
+  { v: 'auto', label: 'Auto' },
+  { v: 'on', label: 'On' },
+  { v: 'off', label: 'Off' },
+];
 const DEATH_OPTIONS = [
   { v: 0.1, label: 'Instant' },
   { v: 0.25, label: 'Short' },
@@ -517,6 +525,8 @@ function renderSettings() {
   renderSettingPills('set-effects', EFFECT_OPTIONS, 'effects');
   renderSettingPills('set-landing', LANDING_OPTIONS, 'landing');
   renderSettingPills('set-deathbeat', DEATH_OPTIONS, 'deathBeat');
+  renderSettingPills('set-touch', TOUCH_OPTIONS, 'touch');
+  if (typeof applyTouchControls === 'function') applyTouchControls();
 }
 
 ['master', 'music', 'sfx', 'camera'].forEach((k) => {
