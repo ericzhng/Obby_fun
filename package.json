@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite --open",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --import ./tools/register.mjs tools/leak-test.mjs && node --import ./tools/register.mjs tools/debris-test.mjs && node --import ./tools/register.mjs tools/lint-pickups.mjs",
+    "check:levels": "node --import ./tools/register.mjs tools/check-levels.mjs easy medium hard classic",
+    "check:pickups": "node --import ./tools/register.mjs tools/lint-pickups.mjs"
   },
   "dependencies": {
     "three": "^0.170.0"

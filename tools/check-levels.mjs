@@ -25,6 +25,7 @@ function playLevel(id, maxSeconds = 1200) {
   let maxX = 0;
   const lvl = LEVELS[id];
   const finishX = lvl.platforms.find((p) => p.type === 'finish').x;
+  const pickups = () => ({ clues: g.foundClues.size, totalClues: lvl.clues.length, coins: g.coins, totalCoins: g.coinMeshes.length });
   for (let t = 0; t < maxSeconds; t += PHYSICS_STEP) {
     bot.control(g, PHYSICS_STEP);
     g.update(PHYSICS_STEP);
@@ -35,9 +36,9 @@ function playLevel(id, maxSeconds = 1200) {
       if (process.env.DEBUG) console.log('death', g.lastDeathX.toFixed(1));
       bot.newLife();
     }
-    if (g.finished) return { id, stats: bot.stats, finished: true, time: t, falls: g.falls, deaths, finishX, maxX };
+    if (g.finished) return { ...pickups(), id, stats: bot.stats, finished: true, time: t, falls: g.falls, deaths, finishX, maxX };
   }
-  return { id, stats: bot.stats, finished: false, time: maxSeconds, falls: g.falls, deaths, finishX, maxX };
+  return { ...pickups(), id, stats: bot.stats, finished: false, time: maxSeconds, falls: g.falls, deaths, finishX, maxX };
 }
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['classic'];
@@ -51,6 +52,7 @@ for (const id of ids) {
   console.log(
     `${id}: ${r.finished ? 'FINISHED' : 'NOT FINISHED'} in ${r.time.toFixed(0)}s sim, ${r.falls} deaths, furthest x=${r.maxX.toFixed(1)} / ${r.finishX}`
   );
+  console.log(`  picked up on the way: ${r.clues}/${r.totalClues} clues, ${r.coins}/${r.totalCoins} coins (the bot does not seek them; see npm run check:pickups)`);
   console.log(`  skills used: wall kicks ${r.stats.wallKicks}, ladder descents ${r.stats.ladderDown}, ladder climbs ${r.stats.ladderUp}`);
   console.log('  deaths by 5-unit column:', JSON.stringify(hist));
 }
