@@ -1299,7 +1299,7 @@ export class ObbyGame {
           return;
         }
         // Step-up assist for stairs (if top is <= 0.55 above feet)
-        if (top - this.py <= 0.55 && this.vy <= 0.5) {
+        if (top - this.py <= 0.56 && this.vy <= 0.5) {
           this.py = top;
           this.onGround = true;
           continue;
