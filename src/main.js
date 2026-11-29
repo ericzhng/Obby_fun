@@ -1,0 +1,532 @@
+import * as THREE from 'three';
+import {
+  ObbyCharacter,
+  DEFAULT_CHARACTER,
+  SKIN_TONES,
+  HAIR_COLORS,
+  OUTFIT_COLORS,
+  PANTS_COLORS,
+  FACE_OPTIONS,
+  HAIR_STYLES,
+  ACCESSORIES,
+  OUTFIT_STYLES,
+  BACK_GEARS,
+} from './character.js';
+import { ObbyGame } from './game.js';
+import { LEVELS } from './levels.js';
+import { sound } from './audio.js';
+import { settings, saveSettings, resetSettings } from './settings.js';
+
+const STORAGE_KEY = 'obby_fun_character_v1';
+
+function loadSavedCharacter() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return { ...DEFAULT_CHARACTER, ...JSON.parse(raw) };
+  } catch {
+    // ignore storage errors
+  }
+  return { ...DEFAULT_CHARACTER };
+}
+
+function saveCharacter(cfg) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+  } catch {
+    // ignore quota errors if headshot is very large
+  }
+}
+
+function formatTime(sec) {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  const tenths = Math.floor((sec * 10) % 10);
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${tenths}`;
+}
+
+// State
+let charConfig = loadSavedCharacter();
+let selectedLevel = 'easy';
+let toastTimer = null;
+const BEST_KEY = 'obby_fun_best_v1';
+function loadBest() {
+  try {
+    return JSON.parse(localStorage.getItem(BEST_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+function saveBest(b) {
+  try {
+    localStorage.setItem(BEST_KEY, JSON.stringify(b));
+  } catch {
+    // ignore
+  }
+}
+function refreshBestLabels() {
+  const best = loadBest();
+  Object.keys(LEVELS).forEach((id) => {
+    const el = document.getElementById(`best-${id}`);
+    if (!el) return;
+    const b = best[id];
+    el.textContent = b ? `🏅 ${formatTime(b.time)} · 🪙 ${b.coins}` : `${LEVELS[id].clues.length} Clues`;
+  });
+}
+
+// DOM Refs
+const menuOverlay = document.getElementById('menu-overlay');
+const hud = document.getElementById('hud');
+const hudDiff = document.getElementById('hud-diff');
+const hudLevelName = document.getElementById('hud-level-name');
+const hudTimer = document.getElementById('hud-timer');
+const hudCheckpoints = document.getElementById('hud-checkpoints');
+const hudClues = document.getElementById('hud-clues');
+const stateBadge = document.getElementById('state-badge');
+const pauseModal = document.getElementById('pause-modal');
+const settingsModal = document.getElementById('settings-modal');
+const hudCoins = document.getElementById('hud-coins');
+const banner = document.getElementById('banner');
+let bannerTimer = null;
+const clueToast = document.getElementById('clue-toast');
+const clueToastTitle = document.getElementById('clue-toast-title');
+const clueToastDesc = document.getElementById('clue-toast-desc');
+const cluesModal = document.getElementById('clues-modal');
+const cluesList = document.getElementById('clues-list');
+const victoryModal = document.getElementById('victory-modal');
+
+// Initialize Main Game
+const game = new ObbyGame(document.getElementById('game-canvas'), {
+  onHudUpdate: (info) => {
+    hudTimer.textContent = formatTime(info.time);
+    hudCheckpoints.textContent = `${info.checkpoints} / ${info.totalCheckpoints}`;
+    hudClues.textContent = `${info.clues} / ${info.totalClues}`;
+    hudCoins.textContent = `${info.coins} / ${info.totalCoins}`;
+
+    if (info.airJumps > 0) {
+      stateBadge.textContent = '🌀 DOUBLE JUMP READY';
+      stateBadge.classList.remove('hidden');
+    } else if (info.sprinting) {
+      stateBadge.textContent = '⚡ SPRINTING';
+      stateBadge.classList.remove('hidden');
+    } else if (info.wallSliding) {
+      stateBadge.textContent = '🧗 WALL SLIDE';
+      stateBadge.classList.remove('hidden');
+    } else if (info.climbing) {
+      stateBadge.textContent = '🪜 CLIMBING';
+      stateBadge.classList.remove('hidden');
+    } else {
+      stateBadge.classList.add('hidden');
+    }
+  },
+  onDamage: () => {
+    if (settings.effects <= 0) return;
+    const flash = document.getElementById('damage-flash');
+    flash.style.setProperty('--fx', String(Math.min(1, settings.effects)));
+    flash.classList.remove('active');
+    void flash.offsetWidth; // restart the CSS animation
+    flash.classList.add('active');
+  },
+  onPause: (v) => {
+    pauseModal.classList.toggle('hidden', !v);
+    sound.duck(v);
+  },
+  onBanner: (text, kind) => {
+    banner.textContent = text;
+    banner.className = `banner ${kind || ''}`;
+    // restart CSS animation
+    void banner.offsetWidth;
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => banner.classList.add('hidden'), 1300);
+  },
+  onClueFound: (clue) => {
+    clueToastTitle.textContent = `Clue Discovered: ${clue.title}`;
+    clueToastDesc.textContent = clue.desc;
+    clueToast.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => clueToast.classList.add('hidden'), 5200);
+  },
+  onVictory: (stats) => {
+    sound.stopMusic();
+    document.getElementById('victory-time').textContent = formatTime(stats.time);
+    document.getElementById('victory-clues').textContent = `${stats.cluesFound} / ${stats.totalClues}`;
+    document.getElementById('victory-coins').textContent = `${stats.coins} / ${stats.totalCoins}`;
+    const best = loadBest();
+    const prev = best[stats.levelId];
+    const isNew = !prev || stats.time < prev.time;
+    if (isNew) best[stats.levelId] = { time: stats.time, coins: Math.max(stats.coins, prev ? prev.coins : 0) };
+    else if (stats.coins > prev.coins) prev.coins = stats.coins;
+    saveBest(best);
+    refreshBestLabels();
+    const skipNote = stats.skips ? ` · ⏭ ${stats.skips} skip${stats.skips > 1 ? 's' : ''} used` : '';
+    document.getElementById('victory-subtitle').textContent =
+      (isNew ? '🎉 New personal best!' : `Best: ${formatTime(prev.time)}`) + skipNote;
+    document.getElementById('victory-falls').textContent = String(stats.falls);
+    const nextBtn = document.getElementById('victory-next-btn');
+    nextBtn.style.display = stats.levelId === 'classic' ? 'none' : 'inline-block';
+    victoryModal.classList.remove('hidden');
+  },
+});
+game.setCharacterConfig(charConfig);
+
+// 3D Character Studio Preview
+const previewCanvas = document.getElementById('preview-canvas');
+const previewRenderer = new THREE.WebGLRenderer({ canvas: previewCanvas, antialias: true, alpha: true });
+previewRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+const previewScene = new THREE.Scene();
+const previewCam = new THREE.PerspectiveCamera(36, 1, 0.1, 30);
+previewCam.position.set(0, 1.3, 4.1);
+previewCam.lookAt(0, 1.05, 0);
+
+previewScene.add(new THREE.HemisphereLight('#ffffff', '#1e293b', 1.1));
+const pLight = new THREE.DirectionalLight('#fffbeb', 1.4);
+pLight.position.set(2.5, 4, 3);
+previewScene.add(pLight);
+
+const previewChar = new ObbyCharacter(charConfig);
+previewScene.add(previewChar.root);
+
+let previewYaw = 0.25;
+let draggingPreview = false;
+let lastMouseX = 0;
+
+previewCanvas.addEventListener('pointerdown', (e) => {
+  draggingPreview = true;
+  lastMouseX = e.clientX;
+});
+window.addEventListener('pointerup', () => (draggingPreview = false));
+window.addEventListener('pointermove', (e) => {
+  if (!draggingPreview) return;
+  previewYaw += (e.clientX - lastMouseX) * 0.015;
+  lastMouseX = e.clientX;
+});
+
+function resizePreview() {
+  const rect = previewCanvas.parentElement.getBoundingClientRect();
+  if (rect.width > 0 && rect.height > 0) {
+    previewRenderer.setSize(rect.width, rect.height, false);
+    previewCam.aspect = rect.width / rect.height;
+    previewCam.updateProjectionMatrix();
+  }
+}
+resizePreview();
+window.addEventListener('resize', resizePreview);
+
+let lastPreviewTime = performance.now();
+function animatePreview(now) {
+  requestAnimationFrame(animatePreview);
+  const dt = Math.min(0.05, (now - lastPreviewTime) / 1000);
+  lastPreviewTime = now;
+  if (!menuOverlay.classList.contains('hidden')) {
+    if (!draggingPreview) previewYaw += dt * 0.45;
+    previewChar.root.rotation.y = previewYaw;
+    previewChar.updateAnimation(dt, 'idle', 0);
+    previewRenderer.render(previewScene, previewCam);
+  }
+}
+requestAnimationFrame(animatePreview);
+
+function updateCharacter(partial) {
+  charConfig = { ...charConfig, ...partial };
+  previewChar.setConfig(charConfig);
+  game.setCharacterConfig(charConfig);
+  saveCharacter(charConfig);
+}
+
+// Render Swatches & Pill Controls
+function renderSwatches(containerId, colors, key) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = '';
+  colors.forEach((col) => {
+    const btn = document.createElement('button');
+    btn.className = `swatch ${charConfig[key] === col ? 'active' : ''}`;
+    btn.style.background = col;
+    btn.addEventListener('click', () => {
+      updateCharacter({ [key]: col });
+      renderAllControls();
+    });
+    el.appendChild(btn);
+  });
+}
+
+function renderPills(containerId, options, key) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = '';
+  options.forEach((opt) => {
+    const btn = document.createElement('button');
+    btn.className = `pill-btn ${charConfig[key] === opt.id ? 'active' : ''}`;
+    btn.textContent = opt.label;
+    btn.addEventListener('click', () => {
+      updateCharacter({ [key]: opt.id });
+      renderAllControls();
+    });
+    el.appendChild(btn);
+  });
+}
+
+function renderAllControls() {
+  renderSwatches('skin-swatches', SKIN_TONES, 'skinColor');
+  renderPills('face-options', FACE_OPTIONS, 'face');
+  renderPills('hair-styles', HAIR_STYLES, 'hairStyle');
+  renderSwatches('hair-colors', HAIR_COLORS, 'hairColor');
+  renderPills('accessory-options', ACCESSORIES, 'accessory');
+  renderPills('outfit-styles', OUTFIT_STYLES, 'outfitStyle');
+  renderSwatches('shirt-colors', OUTFIT_COLORS, 'shirtColor');
+  renderSwatches('pants-colors', PANTS_COLORS, 'pantsColor');
+  renderPills('backgear-options', BACK_GEARS, 'backGear');
+}
+renderAllControls();
+refreshBestLabels();
+
+// Customizer Tabs
+document.querySelectorAll('.tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach((c) => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+  });
+});
+
+// Headshot Upload
+document.getElementById('headshot-input').addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    // Resize image down to 256x256 for crisp texture & localStorage friendliness
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      const size = Math.min(img.width, img.height);
+      const sx = (img.width - size) / 2;
+      const sy = (img.height - size) / 2;
+      ctx.drawImage(img, sx, sy, size, size, 0, 0, 256, 256);
+      updateCharacter({ headshotDataUrl: c.toDataURL('image/jpeg', 0.88) });
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+document.getElementById('clear-headshot-btn').addEventListener('click', () => {
+  updateCharacter({ headshotDataUrl: null });
+});
+
+// Randomize Character
+document.getElementById('randomize-btn').addEventListener('click', () => {
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  updateCharacter({
+    skinColor: pick(SKIN_TONES),
+    face: pick(FACE_OPTIONS).id,
+    hairStyle: pick(HAIR_STYLES).id,
+    hairColor: pick(HAIR_COLORS),
+    accessory: pick(ACCESSORIES).id,
+    outfitStyle: pick(OUTFIT_STYLES).id,
+    shirtColor: pick(OUTFIT_COLORS),
+    pantsColor: pick(PANTS_COLORS),
+    backGear: pick(BACK_GEARS).id,
+  });
+  renderAllControls();
+});
+
+// Level Selection
+document.querySelectorAll('.level-card').forEach((card) => {
+  card.addEventListener('click', () => {
+    document.querySelectorAll('.level-card').forEach((c) => c.classList.remove('selected'));
+    card.classList.add('selected');
+    selectedLevel = card.dataset.level;
+  });
+});
+
+function startLevel(levelId) {
+  selectedLevel = levelId;
+  const lvl = LEVELS[levelId];
+  menuOverlay.classList.add('hidden');
+  victoryModal.classList.add('hidden');
+  cluesModal.classList.add('hidden');
+  pauseModal.classList.add('hidden');
+  hud.classList.remove('hidden');
+
+  hudDiff.textContent = lvl.difficulty.toUpperCase();
+  hudDiff.className = `diff-tag ${lvl.difficulty}`;
+  hudLevelName.textContent = lvl.name;
+
+  game.loadLevel(levelId);
+  sound.startMusic(levelId);
+}
+
+function openMenu() {
+  game.stop();
+  sound.stopMusic();
+  pauseModal.classList.add('hidden');
+  hud.classList.add('hidden');
+  victoryModal.classList.add('hidden');
+  cluesModal.classList.add('hidden');
+  menuOverlay.classList.remove('hidden');
+  resizePreview();
+}
+
+document.getElementById('play-btn').addEventListener('click', () => startLevel(selectedLevel));
+document.getElementById('restart-btn').addEventListener('click', () => startLevel(selectedLevel));
+document.getElementById('menu-btn').addEventListener('click', openMenu);
+
+document.getElementById('mute-btn').addEventListener('click', (e) => {
+  sound.toggleMute();
+  e.currentTarget.textContent = sound.muted ? '🔇' : '🔊';
+});
+
+// Clue Journal Modal
+document.getElementById('clues-btn').addEventListener('click', () => {
+  const lvl = LEVELS[selectedLevel];
+  cluesList.innerHTML = '';
+  lvl.clues.forEach((clue, idx) => {
+    const found = game.foundClues.has(clue.id);
+    const item = document.createElement('div');
+    item.className = `clue-item ${found ? 'found' : 'locked'}`;
+    item.innerHTML = found
+      ? `<h4>✨ ${clue.title}</h4><p>${clue.desc}</p>`
+      : `<h4>🔒 Clue #${idx + 1} (Undiscovered)</h4><p>Explore hidden ledges, wall-jump shafts, and lower ladders to uncover this clue!</p>`;
+    cluesList.appendChild(item);
+  });
+  cluesModal.classList.remove('hidden');
+});
+
+document.getElementById('close-clues-btn').addEventListener('click', () => {
+  cluesModal.classList.add('hidden');
+});
+
+// Victory Modal Actions
+document.getElementById('victory-replay-btn').addEventListener('click', () => startLevel(selectedLevel));
+document.getElementById('victory-menu-btn').addEventListener('click', openMenu);
+document.getElementById('victory-next-btn').addEventListener('click', () => {
+  const order = ['easy', 'medium', 'hard', 'classic'];
+  const next = order[order.indexOf(selectedLevel) + 1] || 'classic';
+  startLevel(next);
+});
+
+// Global shortcuts
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape') {
+    if (!settingsModal.classList.contains('hidden')) settingsModal.classList.add('hidden');
+    else if (!cluesModal.classList.contains('hidden')) cluesModal.classList.add('hidden');
+    else if (menuOverlay.classList.contains('hidden') && !game.finished) game.setPaused(!game.paused);
+  } else if (e.code === 'KeyM' && menuOverlay.classList.contains('hidden')) {
+    sound.toggleMute();
+    document.getElementById('mute-btn').textContent = sound.muted ? '🔇' : '🔊';
+  }
+});
+
+// Pause menu, skip stage
+document.getElementById('pause-btn').addEventListener('click', () => game.setPaused(true));
+document.getElementById('skip-btn').addEventListener('click', () => game.skipStage());
+document.getElementById('pause-resume-btn').addEventListener('click', () => game.setPaused(false));
+document.getElementById('pause-skip-btn').addEventListener('click', () => {
+  game.setPaused(false);
+  game.skipStage();
+});
+document.getElementById('pause-restart-btn').addEventListener('click', () => startLevel(selectedLevel));
+document.getElementById('pause-menu-btn').addEventListener('click', openMenu);
+
+// Touch controls
+const touchControls = document.getElementById('touch-controls');
+const isTouch = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+if (isTouch) {
+  touchControls.classList.remove('hidden');
+  document.querySelector('.hud-bottom-hint').style.display = 'none';
+}
+touchControls.querySelectorAll('[data-key]').forEach((btn) => {
+  const code = btn.dataset.key;
+  const down = (e) => {
+    e.preventDefault();
+    btn.classList.add('pressed');
+    btn.setPointerCapture?.(e.pointerId);
+    game.pressKey(code);
+  };
+  const up = (e) => {
+    e.preventDefault();
+    btn.classList.remove('pressed');
+    game.releaseKey(code);
+  };
+  btn.addEventListener('pointerdown', down);
+  btn.addEventListener('pointerup', up);
+  btn.addEventListener('pointercancel', up);
+});
+document.getElementById('touch-run').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  game.touchRun = !game.touchRun;
+  e.currentTarget.classList.toggle('pressed', game.touchRun);
+});
+
+document.getElementById('mute-btn').textContent = sound.muted ? '🔇' : '🔊';
+
+// Settings screen
+const EFFECT_OPTIONS = [
+  { v: 0, label: 'Off' },
+  { v: 0.5, label: 'Low' },
+  { v: 1, label: 'Normal' },
+  { v: 1.5, label: 'High' },
+];
+const LANDING_OPTIONS = [
+  { v: 'off', label: 'Off' },
+  { v: 'subtle', label: 'Subtle' },
+  { v: 'full', label: 'Full' },
+];
+
+function renderSettingPills(containerId, options, key) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = '';
+  options.forEach((opt) => {
+    const btn = document.createElement('button');
+    btn.className = `pill-btn ${settings[key] === opt.v ? 'active' : ''}`;
+    btn.textContent = opt.label;
+    btn.addEventListener('click', () => {
+      settings[key] = opt.v;
+      saveSettings();
+      renderSettings();
+    });
+    el.appendChild(btn);
+  });
+}
+
+function renderSettings() {
+  ['master', 'music', 'sfx'].forEach((k) => {
+    const input = document.getElementById(`set-${k}`);
+    input.value = String(Math.round(settings[k] * 100));
+    document.getElementById(`val-${k}`).textContent = `${input.value}%`;
+  });
+  renderSettingPills('set-effects', EFFECT_OPTIONS, 'effects');
+  renderSettingPills('set-landing', LANDING_OPTIONS, 'landing');
+}
+
+['master', 'music', 'sfx'].forEach((k) => {
+  const input = document.getElementById(`set-${k}`);
+  input.addEventListener('input', () => {
+    settings[k] = Number(input.value) / 100;
+    document.getElementById(`val-${k}`).textContent = `${input.value}%`;
+    saveSettings();
+    sound.applySettings();
+  });
+  // Play a sample when the slider is released so you can hear the level
+  if (k !== 'music') input.addEventListener('change', () => sound.coin());
+});
+
+function openSettings() {
+  // Opening from inside a run pauses it
+  if (menuOverlay.classList.contains('hidden') && game.running && !game.finished) game.setPaused(true);
+  renderSettings();
+  settingsModal.classList.remove('hidden');
+}
+
+document.getElementById('settings-btn').addEventListener('click', openSettings);
+document.getElementById('menu-settings-btn').addEventListener('click', openSettings);
+document.getElementById('pause-settings-btn').addEventListener('click', openSettings);
+document.getElementById('close-settings-btn').addEventListener('click', () => settingsModal.classList.add('hidden'));
+document.getElementById('reset-settings-btn').addEventListener('click', () => {
+  resetSettings();
+  sound.applySettings();
+  renderSettings();
+});

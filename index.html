@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Obby Fun — 3D Parkour Adventure</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Three.js Canvas Container -->
+      <canvas id="game-canvas"></canvas>
+      <div id="damage-flash" class="damage-flash"></div>
+
+      <!-- Main Menu & Character Studio Overlay -->
+      <div id="menu-overlay" class="overlay active">
+        <div class="menu-layout">
+          <!-- Left: Title & Level Selection -->
+          <div class="panel left-panel">
+            <div class="brand">
+              <span class="badge-pill">3D PARKOUR OBBY</span>
+              <h1>OBBY FUN</h1>
+              <p class="subtitle">Customize your runner, master wall-jumps, climb shafts, and uncover hidden clues!</p>
+            </div>
+
+            <div class="section-title">Choose Your Obby Level</div>
+            <div class="level-cards" id="level-cards">
+              <button class="level-card selected" data-level="easy">
+                <div class="level-header">
+                  <span class="diff-tag easy">EASY</span>
+                  <span class="level-clues" id="best-easy">3 Clues</span>
+                </div>
+                <h3>Sunny Meadow Obby</h3>
+                <p>Wide platforms, stairs, bounce pads, and gentle climbs. Great for warming up!</p>
+              </button>
+
+              <button class="level-card" data-level="medium">
+                <div class="level-header">
+                  <span class="diff-tag medium">MEDIUM</span>
+                  <span class="level-clues" id="best-medium">4 Clues</span>
+                </div>
+                <h3>Skyline Rooftop Parkour</h3>
+                <p>Wall-jump towers, moving platforms, sweeping bars, and secret rooftop clues.</p>
+              </button>
+
+              <button class="level-card" data-level="hard">
+                <div class="level-header">
+                  <span class="diff-tag hard">HARD</span>
+                  <span class="level-clues" id="best-hard">5 Clues</span>
+                </div>
+                <h3>Volcano Core Gauntlet</h3>
+                <p>Precision wall-jumps, timed platforms, deep climb shafts, and lava hazards!</p>
+              </button>
+
+              <button class="level-card" data-level="classic">
+                <div class="level-header">
+                  <span class="diff-tag classic">CLASSIC</span>
+                  <span class="level-clues" id="best-classic">4 Clues</span>
+                </div>
+                <h3>Rainbow Classic Obby</h3>
+                <p>Ice, conveyor belts, crumbling tiles, kill bricks, speed pads &amp; trampolines. Roblox-style!</p>
+              </button>
+            </div>
+
+            <div class="controls-guide">
+              <div class="section-title">Controls</div>
+              <div class="keys-grid">
+                <div><kbd>↑</kbd> Jump / Climb Up</div>
+                <div><kbd>←</kbd> <kbd>→</kbd> Walk</div>
+                <div><kbd>←←</kbd> / <kbd>→→</kbd> Double-tap Run</div>
+                <div><kbd>↓</kbd> Climb Down / Fast Fall</div>
+                <div><kbd>Space</kbd> Jump (tap = hop, hold = high)</div>
+              </div>
+            </div>
+
+            <button id="play-btn" class="primary-btn">START OBBY TIME!</button>
+            <button id="menu-settings-btn" class="secondary-btn" style="margin-top:8px">⚙ Settings</button>
+          </div>
+
+          <!-- Right: 3D Character Studio -->
+          <div class="panel right-panel">
+            <div class="studio-header">
+              <h2>Character Studio</h2>
+              <button id="randomize-btn" class="secondary-btn" title="Randomize Look">🎲 Randomize</button>
+            </div>
+
+            <div class="preview-stage">
+              <canvas id="preview-canvas"></canvas>
+              <div class="preview-hint">Drag to rotate character</div>
+            </div>
+
+            <div class="customizer-tabs">
+              <button class="tab-btn active" data-tab="head">Head &amp; Photo</button>
+              <button class="tab-btn" data-tab="hair">Hair &amp; Hat</button>
+              <button class="tab-btn" data-tab="outfit">Outfit &amp; Gear</button>
+            </div>
+
+            <div class="tab-content active" id="tab-head">
+              <div class="control-group">
+                <label>Attach Custom Headshot</label>
+                <div class="upload-row">
+                  <label class="upload-btn">
+                    📷 Upload Headshot
+                    <input type="file" id="headshot-input" accept="image/*" hidden />
+                  </label>
+                  <button id="clear-headshot-btn" class="secondary-btn small">Clear</button>
+                </div>
+                <p class="help-text">Maps your photo directly onto the character's 3D head!</p>
+              </div>
+
+              <div class="control-group">
+                <label>Skin Tone</label>
+                <div class="swatch-row" id="skin-swatches"></div>
+              </div>
+
+              <div class="control-group">
+                <label>Face Expression</label>
+                <div class="pill-row" id="face-options"></div>
+              </div>
+            </div>
+
+            <div class="tab-content" id="tab-hair">
+              <div class="control-group">
+                <label>Hair Style</label>
+                <div class="pill-row" id="hair-styles"></div>
+              </div>
+              <div class="control-group">
+                <label>Hair Color</label>
+                <div class="swatch-row" id="hair-colors"></div>
+              </div>
+              <div class="control-group">
+                <label>Headgear / Glasses</label>
+                <div class="pill-row" id="accessory-options"></div>
+              </div>
+            </div>
+
+            <div class="tab-content" id="tab-outfit">
+              <div class="control-group">
+                <label>Outfit Style</label>
+                <div class="pill-row" id="outfit-styles"></div>
+              </div>
+              <div class="control-group">
+                <label>Top Color</label>
+                <div class="swatch-row" id="shirt-colors"></div>
+              </div>
+              <div class="control-group">
+                <label>Pants Color</label>
+                <div class="swatch-row" id="pants-colors"></div>
+              </div>
+              <div class="control-group">
+                <label>Back Gear</label>
+                <div class="pill-row" id="backgear-options"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- In-Game HUD -->
+      <div id="hud" class="hidden">
+        <div class="hud-top">
+          <div class="hud-left">
+            <div class="hud-chip level-chip">
+              <span id="hud-diff" class="diff-tag easy">EASY</span>
+              <span id="hud-level-name">Sunny Meadow Obby</span>
+            </div>
+            <div class="hud-chip">⏱️ <span id="hud-timer">00:00.0</span></div>
+            <div class="hud-chip">🚩 <span id="hud-checkpoints">0 / 3</span></div>
+            <div class="hud-chip">🪙 <span id="hud-coins">0</span></div>
+            <button id="clues-btn" class="hud-chip interactive" title="View Discovered Clues">
+              🔍 Clues: <span id="hud-clues">0 / 3</span>
+            </button>
+          </div>
+          <div class="hud-right">
+            <div id="state-badge" class="state-badge hidden">SPRINTING</div>
+            <button id="settings-btn" class="hud-icon-btn" title="Settings">⚙</button>
+            <button id="skip-btn" class="hud-icon-btn" title="Skip to next stage (K)">⏭</button>
+            <button id="pause-btn" class="hud-icon-btn" title="Pause (P / Esc)">⏸</button>
+            <button id="mute-btn" class="hud-icon-btn" title="Toggle Sound (M)">🔊</button>
+            <button id="restart-btn" class="hud-icon-btn" title="Restart Level (R)">🔄</button>
+            <button id="menu-btn" class="hud-icon-btn" title="Menu &amp; Character (Esc)">🏠</button>
+          </div>
+        </div>
+
+        <div id="banner" class="banner hidden"></div>
+
+        <div id="clue-toast" class="clue-toast hidden">
+          <div class="clue-toast-icon">📜</div>
+          <div>
+            <div class="clue-toast-title" id="clue-toast-title">Clue Discovered!</div>
+            <div class="clue-toast-desc" id="clue-toast-desc"></div>
+          </div>
+        </div>
+
+        <div id="touch-controls" class="touch-controls hidden">
+          <div class="touch-left">
+            <button class="touch-btn" data-key="ArrowLeft">◀</button>
+            <button class="touch-btn" data-key="ArrowRight">▶</button>
+            <button class="touch-btn small" data-key="ArrowDown">▼</button>
+          </div>
+          <div class="touch-right">
+            <button id="touch-run" class="touch-btn small">RUN</button>
+            <button class="touch-btn big" data-key="Space">JUMP</button>
+          </div>
+        </div>
+
+        <div class="hud-bottom-hint">
+          <span><kbd>↑</kbd> Jump/Climb</span>
+          <span><kbd>←</kbd><kbd>→</kbd> Walk</span>
+          <span><kbd>←←</kbd>/<kbd>→→</kbd> Run</span>
+          <span><kbd>↓</kbd> Climb Down</span>
+          <span><kbd>R</kbd> Restart</span>
+          <span><kbd>K</kbd> Skip Stage</span>
+          <span><kbd>P</kbd> Pause</span>
+        </div>
+      </div>
+
+      <!-- Pause Modal -->
+      <div id="pause-modal" class="modal hidden">
+        <div class="modal-card victory-card">
+          <h2>⏸ Paused</h2>
+          <p>Take a breather. Your timer is stopped.</p>
+          <div class="victory-actions" style="flex-direction:column">
+            <button id="pause-resume-btn" class="primary-btn">Resume</button>
+            <button id="pause-skip-btn" class="secondary-btn">⏭ Skip to Next Stage</button>
+            <button id="pause-settings-btn" class="secondary-btn">⚙ Settings</button>
+            <button id="pause-restart-btn" class="secondary-btn">🔄 Restart Level</button>
+            <button id="pause-menu-btn" class="secondary-btn">🏠 Character &amp; Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Settings Modal -->
+      <div id="settings-modal" class="modal hidden">
+        <div class="modal-card settings-card">
+          <div class="modal-header">
+            <h2>⚙ Settings</h2>
+            <button id="close-settings-btn" class="secondary-btn small">Close</button>
+          </div>
+          <div class="setting-row">
+            <label>Master volume <span id="val-master"></span></label>
+            <input type="range" id="set-master" min="0" max="100" step="5" />
+          </div>
+          <div class="setting-row">
+            <label>Music volume <span id="val-music"></span></label>
+            <input type="range" id="set-music" min="0" max="100" step="5" />
+          </div>
+          <div class="setting-row">
+            <label>Sound effects volume <span id="val-sfx"></span></label>
+            <input type="range" id="set-sfx" min="0" max="100" step="5" />
+          </div>
+          <div class="setting-row">
+            <label>Effects intensity</label>
+            <div class="pill-row" id="set-effects"></div>
+            <p class="help-text">Screen shake, squash &amp; stretch, particles, speed trail, damage tint and finish zoom.</p>
+          </div>
+          <div class="setting-row">
+            <label>Landing indicator</label>
+            <div class="pill-row" id="set-landing"></div>
+            <p class="help-text">Shows where you will land while in the air. Turn it off for a harder challenge.</p>
+          </div>
+          <div class="victory-actions">
+            <button id="reset-settings-btn" class="secondary-btn">Reset to defaults</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Clue Journal Modal -->
+      <div id="clues-modal" class="modal hidden">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h2>🔍 Adventure Clue Journal</h2>
+            <button id="close-clues-btn" class="secondary-btn small">Close</button>
+          </div>
+          <div id="clues-list" class="clues-list"></div>
+        </div>
+      </div>
+
+      <!-- Victory Modal -->
+      <div id="victory-modal" class="modal hidden">
+        <div class="modal-card victory-card">
+          <div class="victory-trophy">🏆</div>
+          <h2 id="victory-title">Obby Complete!</h2>
+          <p id="victory-subtitle">You conquered the course!</p>
+          <div class="victory-stats">
+            <div class="stat-box">
+              <div class="stat-label">Time</div>
+              <div class="stat-value" id="victory-time">00:00.0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Clues Found</div>
+              <div class="stat-value" id="victory-clues">3 / 3</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Coins</div>
+              <div class="stat-value" id="victory-coins">0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Falls</div>
+              <div class="stat-value" id="victory-falls">0</div>
+            </div>
+          </div>
+          <div class="victory-actions">
+            <button id="victory-replay-btn" class="secondary-btn">Play Again</button>
+            <button id="victory-next-btn" class="primary-btn">Next Level →</button>
+            <button id="victory-menu-btn" class="secondary-btn">Character &amp; Menu</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
