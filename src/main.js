@@ -150,16 +150,20 @@ const game = new ObbyGame(document.getElementById('game-canvas'), {
     document.getElementById('victory-time').textContent = formatTime(stats.time);
     document.getElementById('victory-clues').textContent = `${stats.cluesFound} / ${stats.totalClues}`;
     document.getElementById('victory-coins').textContent = `${stats.coins} / ${stats.totalCoins}`;
+    // Runs that used stage skips are not eligible for personal bests
     const best = loadBest();
     const prev = best[stats.levelId];
-    const isNew = !prev || stats.time < prev.time;
+    const eligible = !stats.skips;
+    const isNew = eligible && (!prev || stats.time < prev.time);
     if (isNew) best[stats.levelId] = { time: stats.time, coins: Math.max(stats.coins, prev ? prev.coins : 0) };
-    else if (stats.coins > prev.coins) prev.coins = stats.coins;
-    saveBest(best);
+    else if (eligible && prev && stats.coins > prev.coins) prev.coins = stats.coins;
+    if (eligible) saveBest(best);
     refreshBestLabels();
-    const skipNote = stats.skips ? ` · ⏭ ${stats.skips} skip${stats.skips > 1 ? 's' : ''} used` : '';
-    document.getElementById('victory-subtitle').textContent =
-      (isNew ? '🎉 New personal best!' : `Best: ${formatTime(prev.time)}`) + skipNote;
+    let subtitle;
+    if (!eligible) subtitle = `⏭ ${stats.skips} skip${stats.skips > 1 ? 's' : ''} used · not eligible for a best time`;
+    else if (isNew) subtitle = '🎉 New personal best!';
+    else subtitle = `Best: ${formatTime(prev.time)}`;
+    document.getElementById('victory-subtitle').textContent = subtitle;
     document.getElementById('victory-falls').textContent = String(stats.falls);
     const nextBtn = document.getElementById('victory-next-btn');
     nextBtn.style.display = stats.levelId === 'classic' ? 'none' : 'inline-block';
