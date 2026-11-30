@@ -14,11 +14,13 @@
 
       <!-- Main Menu & Character Studio Overlay -->
       <div id="menu-overlay" class="overlay active">
+        <div id="menu-toast" class="menu-toast hidden"></div>
         <div class="menu-layout">
           <!-- Left: Title & Level Selection -->
           <div class="panel left-panel">
             <div class="brand">
               <span class="badge-pill">3D PARKOUR OBBY</span>
+              <span class="wallet-chip" title="Your coins">🪙 <b class="wallet-amount">0</b></span>
               <h1>OBBY FUN</h1>
               <p class="subtitle">Customize your runner, master wall-jumps, climb shafts, and uncover hidden clues!</p>
             </div>
@@ -80,7 +82,7 @@
           <!-- Right: 3D Character Studio -->
           <div class="panel right-panel">
             <div class="studio-header">
-              <h2>Character Studio</h2>
+              <h2>Character Studio <span class="wallet-chip" title="Your coins">🪙 <b class="wallet-amount">0</b></span></h2>
               <button id="randomize-btn" class="secondary-btn" title="Randomize Look">🎲 Randomize</button>
             </div>
 
@@ -150,6 +152,11 @@
               <div class="control-group">
                 <label>Back Gear</label>
                 <div class="pill-row" id="backgear-options"></div>
+              </div>
+              <div class="control-group">
+                <label>Sprint Trail</label>
+                <div class="pill-row" id="trail-options"></div>
+                <p class="help-text">Locked items cost coins. Earn coins by collecting them, finding clues and clearing levels.</p>
               </div>
             </div>
           </div>
@@ -276,6 +283,7 @@
           </div>
           <div class="victory-actions">
             <button id="reset-settings-btn" class="secondary-btn">Reset to defaults</button>
+            <button id="reset-progress-btn" class="secondary-btn danger">Reset coins, unlocks &amp; purchases</button>
           </div>
         </div>
       </div>
@@ -297,6 +305,7 @@
           <div class="victory-trophy">🏆</div>
           <h2 id="victory-title">Obby Complete!</h2>
           <p id="victory-subtitle">You conquered the course!</p>
+          <p id="victory-rewards" class="victory-rewards"></p>
           <div class="victory-stats">
             <div class="stat-box">
               <div class="stat-label">Time</div>

@@ -11,18 +11,35 @@ import {
   ACCESSORIES,
   OUTFIT_STYLES,
   BACK_GEARS,
+  TRAILS,
 } from './character.js';
 import { ObbyGame } from './game.js';
 import { LEVELS } from './levels.js';
 import { sound } from './audio.js';
 import { settings, saveSettings, resetSettings } from './settings.js';
+import { priceOf } from './shop.js';
+import {
+  wallet,
+  isUnlocked,
+  unlockPrice,
+  previousLevel,
+  nextLevel,
+  unlockWithCoins,
+  awardRun,
+  owns,
+  buy,
+  sanitizeCharacter,
+  resetProgress,
+  migrateFromBests,
+} from './progress.js';
 
 const STORAGE_KEY = 'obby_fun_character_v1';
 
 function loadSavedCharacter() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return { ...DEFAULT_CHARACTER, ...JSON.parse(raw) };
+    // equipped cosmetics the player does not own (e.g. after a progress reset) fall back to defaults
+    if (raw) return sanitizeCharacter({ ...DEFAULT_CHARACTER, ...JSON.parse(raw) });
   } catch {
     // ignore storage errors
   }
@@ -169,9 +186,23 @@ const game = new ObbyGame(document.getElementById('game-canvas'), {
     else if (isNew) subtitle = '🎉 New personal best!';
     else subtitle = `Best: ${formatTime(prev.time)}`;
     document.getElementById('victory-subtitle').textContent = subtitle;
+
+    // Pay out coins / clues / first-clear bonus (each coin and clue pays once per level)
+    const reward = awardRun(stats);
+    const parts = [];
+    if (reward.newCoins) parts.push(`${reward.newCoins} coin${reward.newCoins > 1 ? 's' : ''}`);
+    if (reward.newClues) parts.push(`${reward.newClues} new clue${reward.newClues > 1 ? 's' : ''} +${reward.clueReward}`);
+    if (reward.bonus) parts.push(`first-clear bonus +${reward.bonus}`);
+    if (reward.replay) parts.push(`replay +${reward.replay}`);
+    let rewardText = reward.total > 0 ? `+🪙 ${reward.total} earned (${parts.join(' · ')})` : 'No coins this time: each coin and clue pays once per level, and skipped runs earn no clear rewards.';
+    if (reward.unlockedNext) rewardText += `  🔓 Unlocked ${LEVELS[reward.unlockedNext].name}!`;
+    document.getElementById('victory-rewards').textContent = rewardText;
+    refreshWallet();
+    refreshLevelCards();
     document.getElementById('victory-falls').textContent = String(stats.falls);
     const nextBtn = document.getElementById('victory-next-btn');
-    nextBtn.style.display = stats.levelId === 'classic' ? 'none' : 'inline-block';
+    const upcoming = nextLevel(stats.levelId);
+    nextBtn.style.display = upcoming && isUnlocked(upcoming) ? 'inline-block' : 'none';
     victoryModal.classList.remove('hidden');
   },
 });
@@ -262,15 +293,48 @@ function renderPills(containerId, options, key) {
   const el = document.getElementById(containerId);
   el.innerHTML = '';
   options.forEach((opt) => {
+    const price = priceOf(key, opt.id);
+    const unlocked = owns(key, opt.id);
     const btn = document.createElement('button');
-    btn.className = `pill-btn ${charConfig[key] === opt.id ? 'active' : ''}`;
-    btn.textContent = opt.label;
+    btn.className = `pill-btn ${charConfig[key] === opt.id ? 'active' : ''} ${unlocked ? '' : 'locked'}`;
+    btn.textContent = unlocked ? opt.label : `🔒 ${opt.label} · 🪙 ${price}`;
     btn.addEventListener('click', () => {
+      if (!unlocked && !tryBuy(key, opt, price)) return;
       updateCharacter({ [key]: opt.id });
       renderAllControls();
     });
     el.appendChild(btn);
   });
+}
+
+// ----- coins: wallet, toast, purchases -----
+let menuToastTimer = null;
+function menuToast(text) {
+  const el = document.getElementById('menu-toast');
+  el.textContent = text;
+  el.classList.remove('hidden');
+  clearTimeout(menuToastTimer);
+  menuToastTimer = setTimeout(() => el.classList.add('hidden'), 3600);
+}
+
+function refreshWallet() {
+  document.querySelectorAll('.wallet-amount').forEach((el) => (el.textContent = String(wallet())));
+}
+
+function tryBuy(key, opt, price) {
+  if (wallet() < price) {
+    menuToast(`Not enough coins: ${opt.label} costs 🪙 ${price} and you have 🪙 ${wallet()}.`);
+    return false;
+  }
+  if (!window.confirm(`Buy "${opt.label}" for ${price} coins? (You have ${wallet()}.)`)) return false;
+  const res = buy(key, opt.id);
+  if (!res.ok) {
+    menuToast(`Could not buy ${opt.label}: ${res.reason}.`);
+    return false;
+  }
+  refreshWallet();
+  menuToast(`🛍️ Bought ${opt.label}!`);
+  return true;
 }
 
 function renderAllControls() {
@@ -283,6 +347,7 @@ function renderAllControls() {
   renderSwatches('shirt-colors', OUTFIT_COLORS, 'shirtColor');
   renderSwatches('pants-colors', PANTS_COLORS, 'pantsColor');
   renderPills('backgear-options', BACK_GEARS, 'backGear');
+  renderPills('trail-options', TRAILS, 'trail');
 }
 renderAllControls();
 refreshBestLabels();
@@ -328,30 +393,77 @@ document.getElementById('clear-headshot-btn').addEventListener('click', () => {
 // Randomize Character
 document.getElementById('randomize-btn').addEventListener('click', () => {
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const pickOwned = (arr, key) => pick(arr.filter((o) => owns(key, o.id)));
   updateCharacter({
     skinColor: pick(SKIN_TONES),
     face: pick(FACE_OPTIONS).id,
-    hairStyle: pick(HAIR_STYLES).id,
+    hairStyle: pickOwned(HAIR_STYLES, 'hairStyle').id,
     hairColor: pick(HAIR_COLORS),
-    accessory: pick(ACCESSORIES).id,
-    outfitStyle: pick(OUTFIT_STYLES).id,
+    accessory: pickOwned(ACCESSORIES, 'accessory').id,
+    outfitStyle: pickOwned(OUTFIT_STYLES, 'outfitStyle').id,
     shirtColor: pick(OUTFIT_COLORS),
     pantsColor: pick(PANTS_COLORS),
-    backGear: pick(BACK_GEARS).id,
+    backGear: pickOwned(BACK_GEARS, 'backGear').id,
+    trail: pickOwned(TRAILS, 'trail').id,
   });
   renderAllControls();
 });
 
-// Level Selection
+// Level Selection (levels unlock by clearing the previous one, or early for coins)
+function refreshLevelCards() {
+  document.querySelectorAll('.level-card').forEach((card) => {
+    const id = card.dataset.level;
+    const locked = !isUnlocked(id);
+    card.classList.toggle('locked', locked);
+    let note = card.querySelector('.lock-note');
+    if (locked) {
+      if (!note) {
+        note = document.createElement('div');
+        note.className = 'lock-note';
+        card.appendChild(note);
+      }
+      note.textContent = `🔒 Clear ${LEVELS[previousLevel(id)].name} to unlock, or unlock now for 🪙 ${unlockPrice(id)}`;
+    } else if (note) {
+      note.remove();
+    }
+  });
+  if (!isUnlocked(selectedLevel)) selectedLevel = 'easy';
+  document.querySelectorAll('.level-card').forEach((c) => c.classList.toggle('selected', c.dataset.level === selectedLevel));
+}
+
+function offerLevelUnlock(id) {
+  const name = LEVELS[id].name;
+  const price = unlockPrice(id);
+  if (wallet() < price) {
+    menuToast(`Not enough coins: ${name} costs 🪙 ${price} (you have 🪙 ${wallet()}). Clear ${LEVELS[previousLevel(id)].name} to unlock it for free!`);
+    return;
+  }
+  if (!window.confirm(`Unlock "${name}" for ${price} coins? (You have ${wallet()}.)`)) return;
+  const res = unlockWithCoins(id);
+  if (!res.ok) {
+    menuToast(`Could not unlock ${name}: ${res.reason}.`);
+    return;
+  }
+  selectedLevel = id;
+  refreshWallet();
+  refreshLevelCards();
+  menuToast(`🔓 Unlocked ${name}!`);
+}
+
 document.querySelectorAll('.level-card').forEach((card) => {
   card.addEventListener('click', () => {
-    document.querySelectorAll('.level-card').forEach((c) => c.classList.remove('selected'));
-    card.classList.add('selected');
-    selectedLevel = card.dataset.level;
+    const id = card.dataset.level;
+    if (!isUnlocked(id)) {
+      offerLevelUnlock(id);
+      return;
+    }
+    selectedLevel = id;
+    refreshLevelCards();
   });
 });
 
 function startLevel(levelId) {
+  if (!isUnlocked(levelId)) return;
   selectedLevel = levelId;
   const lvl = LEVELS[levelId];
   menuOverlay.classList.add('hidden');
@@ -412,9 +524,8 @@ document.getElementById('close-clues-btn').addEventListener('click', () => {
 document.getElementById('victory-replay-btn').addEventListener('click', () => startLevel(selectedLevel));
 document.getElementById('victory-menu-btn').addEventListener('click', openMenu);
 document.getElementById('victory-next-btn').addEventListener('click', () => {
-  const order = ['easy', 'medium', 'hard', 'classic'];
-  const next = order[order.indexOf(selectedLevel) + 1] || 'classic';
-  startLevel(next);
+  const next = nextLevel(selectedLevel);
+  if (next) startLevel(next);
 });
 
 // Global shortcuts
@@ -557,3 +668,21 @@ document.getElementById('reset-settings-btn').addEventListener('click', () => {
   sound.applySettings();
   renderSettings();
 });
+
+// Reset coins, unlocks and purchases (best times are kept)
+document.getElementById('reset-progress-btn').addEventListener('click', () => {
+  if (!window.confirm('Reset all coins, unlocked levels and purchased items? Best times are kept.')) return;
+  resetProgress();
+  updateCharacter(sanitizeCharacter(charConfig));
+  selectedLevel = 'easy';
+  renderAllControls();
+  refreshWallet();
+  refreshLevelCards();
+  settingsModal.classList.add('hidden');
+  menuToast('Progress reset.');
+});
+
+// Players who already beat levels before unlocks existed keep what they earned
+migrateFromBests(loadBest());
+refreshWallet();
+refreshLevelCards();
