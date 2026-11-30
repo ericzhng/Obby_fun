@@ -60,4 +60,15 @@ for (let i = 0; i < 5; i++) g.loadLevel('classic');
 if (g.studTexCache.size !== texturesBefore) fail('stud textures were re-created on rebuild');
 if (g.particles.length !== 0 || g.particleGroup.children.length !== 0) fail('particles survived a level reload');
 console.log(`ok: ${resources.size} level resources disposed on rebuild; ${g.studTexCache.size} stud textures reused`);
+// 4. Trail cosmetics: coloured trails reuse cached materials (rainbow is capped at 24 steps)
+g.vx = 12;
+for (const kind of ['fire', 'neon', 'rainbow']) {
+  g.charConfig = { trail: kind };
+  for (let i = 0; i < 400; i++) {
+    g.levelTime = i * 0.05;
+    g.spawnTrail(i % 2 === 0);
+  }
+}
+if (g.trailMatCache.size > 4 + 24) fail(`trail materials not cached (${g.trailMatCache.size})`);
+console.log(`ok: ${g.trailMatCache.size} trail materials cached across 1200 trail particles`);
 process.exit(0);

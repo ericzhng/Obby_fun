@@ -9,6 +9,7 @@ export class EffectMethods {
     this.burstGeo = new THREE.SphereGeometry(0.09, 6, 6);
     this.burstMats = new Map();
     this.debrisGeos = new Map();
+    this.trailMatCache = new Map();
     this.studTexCache = new Map();
     // Speed-streak trail
     this.trailGeo = new THREE.BoxGeometry(0.9, 0.07, 0.07);
@@ -153,7 +154,26 @@ export class EffectMethods {
   }
 
   spawnTrail(boost) {
-    const m = new THREE.Mesh(this.trailGeo, boost ? this.trailMats.boost : this.trailMats.sprint);
+    // Colour comes from the equipped trail cosmetic
+    const kind = (this.charConfig && this.charConfig.trail) || 'default';
+    let mat;
+    if (kind === 'default') {
+      mat = boost ? this.trailMats.boost : this.trailMats.sprint;
+    } else {
+      let color;
+      if (kind === 'fire') color = boost ? '#fef08a' : '#fb923c';
+      else if (kind === 'neon') color = boost ? '#e879f9' : '#22d3ee';
+      else {
+        const hue = Math.floor(((this.levelTime * 0.9) % 1) * 24) / 24; // rainbow: 24 cached steps
+        color = '#' + new THREE.Color().setHSL(hue, 0.9, 0.6).getHexString();
+      }
+      mat = this.trailMatCache.get(color);
+      if (!mat) {
+        mat = new THREE.MeshBasicMaterial({ color });
+        this.trailMatCache.set(color, mat);
+      }
+    }
+    const m = new THREE.Mesh(this.trailGeo, mat);
     const dir = Math.sign(this.vx) || this.facing;
     m.position.set(this.px - dir * 0.5, this.py + 0.25 + Math.random() * 1.4, (Math.random() - 0.5) * 0.6);
     this.particleGroup.add(m);

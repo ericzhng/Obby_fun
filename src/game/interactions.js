@@ -113,6 +113,9 @@ export class InteractionMethods {
           coins: this.coins,
           totalCoins: this.coinMeshes.length,
           skips: this.skips,
+          // stable ids so the economy can pay each coin / clue only once per level
+          coinIds: this.coinMeshes.map((co, idx) => (co.taken ? idx : -1)).filter((idx) => idx >= 0),
+          clueIds: [...this.foundClues],
         };
         this.celebrateTimer = 1.6;
         this.confettiTimer = 0;

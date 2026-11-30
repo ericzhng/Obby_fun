@@ -10,6 +10,7 @@ export const DEFAULT_CHARACTER = {
   shirtColor: '#38bdf8',
   pantsColor: '#1e293b',
   backGear: 'backpack',
+  trail: 'default',
   headshotDataUrl: null,
 };
 
@@ -47,6 +48,13 @@ export const OUTFIT_STYLES = [
   { id: 'sporty', label: 'Jersey' },
   { id: 'explorer', label: 'Explorer' },
   { id: 'casual', label: 'Tee' },
+];
+
+export const TRAILS = [
+  { id: 'default', label: 'Default' },
+  { id: 'fire', label: 'Fire' },
+  { id: 'neon', label: 'Neon' },
+  { id: 'rainbow', label: 'Rainbow' },
 ];
 
 export const BACK_GEARS = [
