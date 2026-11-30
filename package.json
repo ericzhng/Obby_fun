@@ -7,9 +7,10 @@
     "dev": "vite --open",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --import ./tools/register.mjs tools/leak-test.mjs && node --import ./tools/register.mjs tools/debris-test.mjs && node --import ./tools/register.mjs tools/lint-pickups.mjs",
+    "test": "node --import ./tools/register.mjs tools/leak-test.mjs && node --import ./tools/register.mjs tools/debris-test.mjs && node --import ./tools/register.mjs tools/lint-pickups.mjs && node --import ./tools/register.mjs tools/lint-spawns.mjs",
     "check:levels": "node --import ./tools/register.mjs tools/check-levels.mjs easy medium hard classic",
-    "check:pickups": "node --import ./tools/register.mjs tools/lint-pickups.mjs"
+    "check:pickups": "node --import ./tools/register.mjs tools/lint-pickups.mjs",
+    "check:spawns": "node --import ./tools/register.mjs tools/lint-spawns.mjs"
   },
   "dependencies": {
     "three": "^0.170.0"
