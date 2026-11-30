@@ -18,6 +18,8 @@ import { LEVELS } from './levels.js';
 import { sound } from './audio.js';
 import { settings, saveSettings, resetSettings } from './settings.js';
 import { priceOf } from './shop.js';
+import { askConfirm } from './dialog.js';
+import { createShop } from './shop-ui.js';
 import {
   wallet,
   isUnlocked,
@@ -299,7 +301,10 @@ function renderPills(containerId, options, key) {
     btn.className = `pill-btn ${charConfig[key] === opt.id ? 'active' : ''} ${unlocked ? '' : 'locked'}`;
     btn.textContent = unlocked ? opt.label : `🔒 ${opt.label} · 🪙 ${price}`;
     btn.addEventListener('click', () => {
-      if (!unlocked && !tryBuy(key, opt, price)) return;
+      if (!unlocked) {
+        shop.open({ key, id: opt.id });
+        return;
+      }
       updateCharacter({ [key]: opt.id });
       renderAllControls();
     });
@@ -319,22 +324,6 @@ function menuToast(text) {
 
 function refreshWallet() {
   document.querySelectorAll('.wallet-amount').forEach((el) => (el.textContent = String(wallet())));
-}
-
-function tryBuy(key, opt, price) {
-  if (wallet() < price) {
-    menuToast(`Not enough coins: ${opt.label} costs 🪙 ${price} and you have 🪙 ${wallet()}.`);
-    return false;
-  }
-  if (!window.confirm(`Buy "${opt.label}" for ${price} coins? (You have ${wallet()}.)`)) return false;
-  const res = buy(key, opt.id);
-  if (!res.ok) {
-    menuToast(`Could not buy ${opt.label}: ${res.reason}.`);
-    return false;
-  }
-  refreshWallet();
-  menuToast(`🛍️ Bought ${opt.label}!`);
-  return true;
 }
 
 function renderAllControls() {
@@ -432,22 +421,7 @@ function refreshLevelCards() {
 }
 
 function offerLevelUnlock(id) {
-  const name = LEVELS[id].name;
-  const price = unlockPrice(id);
-  if (wallet() < price) {
-    menuToast(`Not enough coins: ${name} costs 🪙 ${price} (you have 🪙 ${wallet()}). Clear ${LEVELS[previousLevel(id)].name} to unlock it for free!`);
-    return;
-  }
-  if (!window.confirm(`Unlock "${name}" for ${price} coins? (You have ${wallet()}.)`)) return;
-  const res = unlockWithCoins(id);
-  if (!res.ok) {
-    menuToast(`Could not unlock ${name}: ${res.reason}.`);
-    return;
-  }
-  selectedLevel = id;
-  refreshWallet();
-  refreshLevelCards();
-  menuToast(`🔓 Unlocked ${name}!`);
+  shop.open({ level: id });
 }
 
 document.querySelectorAll('.level-card').forEach((card) => {
@@ -464,6 +438,7 @@ document.querySelectorAll('.level-card').forEach((card) => {
 
 function startLevel(levelId) {
   if (!isUnlocked(levelId)) return;
+  shop.close();
   selectedLevel = levelId;
   const lvl = LEVELS[levelId];
   menuOverlay.classList.add('hidden');
@@ -531,7 +506,8 @@ document.getElementById('victory-next-btn').addEventListener('click', () => {
 // Global shortcuts
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape') {
-    if (!settingsModal.classList.contains('hidden')) settingsModal.classList.add('hidden');
+    if (shop.isOpen()) shop.close();
+    else if (!settingsModal.classList.contains('hidden')) settingsModal.classList.add('hidden');
     else if (!cluesModal.classList.contains('hidden')) cluesModal.classList.add('hidden');
     else if (menuOverlay.classList.contains('hidden') && !game.finished) game.setPaused(!game.paused);
   } else if (e.code === 'KeyM' && menuOverlay.classList.contains('hidden')) {
@@ -670,8 +646,14 @@ document.getElementById('reset-settings-btn').addEventListener('click', () => {
 });
 
 // Reset coins, unlocks and purchases (best times are kept)
-document.getElementById('reset-progress-btn').addEventListener('click', () => {
-  if (!window.confirm('Reset all coins, unlocked levels and purchased items? Best times are kept.')) return;
+document.getElementById('reset-progress-btn').addEventListener('click', async () => {
+  const ok = await askConfirm({
+    title: 'Reset progress?',
+    message: 'This clears all coins, unlocked levels and purchased items. Your best times are kept.',
+    confirmLabel: 'Reset everything',
+    danger: true,
+  });
+  if (!ok) return;
   resetProgress();
   updateCharacter(sanitizeCharacter(charConfig));
   selectedLevel = 'easy';
@@ -686,3 +668,23 @@ document.getElementById('reset-progress-btn').addEventListener('click', () => {
 migrateFromBests(loadBest());
 refreshWallet();
 refreshLevelCards();
+
+// Shop drawer: try-on preview, equip, purchases
+const shop = createShop({
+  getConfig: () => charConfig,
+  equip: (key, id) => {
+    updateCharacter({ [key]: id });
+    renderAllControls();
+  },
+  // preview an option (even a locked one) on the menu character without saving it
+  tryOn: (key, id) => previewChar.setConfig(key ? { ...charConfig, [key]: id } : charConfig),
+  toast: menuToast,
+  onChange: () => {
+    refreshWallet();
+    refreshLevelCards();
+    renderAllControls();
+  },
+});
+document.getElementById('menu-shop-btn').addEventListener('click', () => shop.open());
+document.getElementById('studio-shop-btn').addEventListener('click', () => shop.open());
+refreshWallet();

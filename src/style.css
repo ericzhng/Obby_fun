@@ -682,7 +682,7 @@ kbd {
 .level-card.locked { opacity: 0.65; filter: grayscale(0.5); }
 .lock-note { margin-top: 8px; font-size: 12px; font-weight: 700; color: #fde047; }
 .menu-toast {
-  position: absolute;
+  position: fixed;
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
@@ -695,7 +695,76 @@ kbd {
   font-weight: 700;
   font-size: 14px;
   text-align: center;
-  z-index: 40;
+  z-index: 70;
+  pointer-events: none;
 }
 .victory-rewards { margin: -6px 0 16px; color: #fde047; font-weight: 700; }
 .secondary-btn.danger { border-color: rgba(239, 68, 68, 0.6); color: #fca5a5; }
+
+.menu-actions { display: flex; gap: 8px; margin-top: 8px; }
+.menu-actions .secondary-btn { flex: 1; }
+.studio-actions { display: inline-flex; gap: 8px; }
+
+.shop-panel {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(560px, 100vw);
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  background: rgba(15, 23, 42, 0.97);
+  border-right: 1px solid var(--panel-border);
+  box-shadow: 8px 0 32px rgba(0, 0, 0, 0.45);
+  animation: shopSlide 0.22s ease-out;
+}
+@keyframes shopSlide {
+  from { transform: translateX(-24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.shop-head { display: flex; align-items: center; gap: 10px; }
+.shop-head h2 { margin: 0; flex: 1; font-size: 22px; }
+.shop-tabs { flex-wrap: wrap; }
+.shop-grid {
+  flex: 1;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  align-content: start;
+  padding: 2px;
+}
+.shop-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(30, 41, 59, 0.7);
+  border: 2px solid var(--panel-border);
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.shop-card:hover { transform: translateY(-2px); }
+.shop-card.selected { border-color: var(--accent); }
+.shop-card.equipped { border-color: rgba(34, 197, 94, 0.7); }
+.shop-card.locked .shop-icon { filter: grayscale(0.7); opacity: 0.8; }
+.shop-icon { font-size: 34px; line-height: 1; }
+.shop-name { font-weight: 800; font-size: 15px; }
+.shop-status { font-size: 12px; color: var(--muted); min-height: 30px; }
+.shop-card .primary-btn.small,
+.shop-card .secondary-btn.small { width: 100%; margin-top: auto; padding: 8px 10px; font-size: 13px; }
+.shop-card .primary-btn.poor { opacity: 0.6; background: #475569; }
+.shop-card button:disabled { opacity: 0.7; cursor: default; }
+.shop-foot { margin: 0; }
+.shop-level { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; }
+.shop-level .shop-status { flex: 1 1 200px; min-height: 0; }
+.shop-level .primary-btn.small, .shop-level .secondary-btn.small { width: auto; margin-top: 0; }
+
+.dialog-modal { z-index: 60; }
+.dialog-card { width: min(420px, 92vw); text-align: center; }
+.dialog-card p { color: var(--muted); margin: 8px 0 18px; line-height: 1.45; }
+.primary-btn.danger { background: linear-gradient(135deg, #ef4444, #b91c1c); }

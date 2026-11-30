@@ -7,7 +7,7 @@
     "dev": "vite --open",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --import ./tools/register.mjs tools/leak-test.mjs && node --import ./tools/register.mjs tools/debris-test.mjs && node --import ./tools/register.mjs tools/lint-pickups.mjs && node --import ./tools/register.mjs tools/lint-spawns.mjs && node --import ./tools/register.mjs tools/progress-test.mjs && node --import ./tools/register.mjs tools/dom-ids-test.mjs",
+    "test": "node --import ./tools/register.mjs tools/leak-test.mjs && node --import ./tools/register.mjs tools/debris-test.mjs && node --import ./tools/register.mjs tools/lint-pickups.mjs && node --import ./tools/register.mjs tools/lint-spawns.mjs && node --import ./tools/register.mjs tools/progress-test.mjs && node --import ./tools/register.mjs tools/dom-ids-test.mjs && node --import ./tools/register.mjs tools/shop-catalog-test.mjs && node --import ./tools/register.mjs tools/shop-ui-test.mjs",
     "check:levels": "node --import ./tools/register.mjs tools/check-levels.mjs easy medium hard classic",
     "check:pickups": "node --import ./tools/register.mjs tools/lint-pickups.mjs",
     "check:spawns": "node --import ./tools/register.mjs tools/lint-spawns.mjs"

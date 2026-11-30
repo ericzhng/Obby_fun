@@ -14,7 +14,6 @@
 
       <!-- Main Menu & Character Studio Overlay -->
       <div id="menu-overlay" class="overlay active">
-        <div id="menu-toast" class="menu-toast hidden"></div>
         <div class="menu-layout">
           <!-- Left: Title & Level Selection -->
           <div class="panel left-panel">
@@ -76,14 +75,20 @@
             </div>
 
             <button id="play-btn" class="primary-btn">START OBBY TIME!</button>
-            <button id="menu-settings-btn" class="secondary-btn" style="margin-top:8px">⚙ Settings</button>
+            <div class="menu-actions">
+              <button id="menu-shop-btn" class="secondary-btn">🛍️ Shop</button>
+              <button id="menu-settings-btn" class="secondary-btn">⚙ Settings</button>
+            </div>
           </div>
 
           <!-- Right: 3D Character Studio -->
           <div class="panel right-panel">
             <div class="studio-header">
               <h2>Character Studio <span class="wallet-chip" title="Your coins">🪙 <b class="wallet-amount">0</b></span></h2>
-              <button id="randomize-btn" class="secondary-btn" title="Randomize Look">🎲 Randomize</button>
+              <span class="studio-actions">
+                <button id="studio-shop-btn" class="secondary-btn" title="Open the shop">🛍️ Shop</button>
+                <button id="randomize-btn" class="secondary-btn" title="Randomize Look">🎲 Randomize</button>
+              </span>
             </div>
 
             <div class="preview-stage">
@@ -162,6 +167,23 @@
           </div>
         </div>
       </div>
+
+      <!-- Toast for menu / shop messages: outside the overlay so it shows above the shop drawer -->
+      <div id="menu-toast" class="menu-toast hidden"></div>
+
+      <!-- Shop drawer (opens over the menu so the character preview stays visible for try-on) -->
+      <aside id="shop-panel" class="shop-panel hidden" role="dialog" aria-label="Shop">
+        <div class="shop-head">
+          <h2>🛍️ Shop</h2>
+          <span class="wallet-chip" title="Your coins">🪙 <b class="wallet-amount">0</b></span>
+          <button id="shop-close-btn" class="secondary-btn small">Close</button>
+        </div>
+        <div class="shop-tabs pill-row" id="shop-tabs"></div>
+        <div class="shop-grid" id="shop-grid"></div>
+        <p class="help-text shop-foot">
+          Click any item to try it on the character. Earn coins by collecting them, finding clues and clearing levels.
+        </p>
+      </aside>
 
       <!-- In-Game HUD -->
       <div id="hud" class="hidden">
