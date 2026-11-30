@@ -152,7 +152,8 @@ export const LEVELS = {
       { type: 'platform', x: 96, y: 26.2, w: 9.0, h: 1.2, d: 4.0, color: '#334155' },
       { type: 'spinner', x: 94, y: 27.4, radius: 2.2, speed: 2.6 },
       { type: 'spinner', x: 98, y: 27.4, radius: 2.2, speed: -2.6 },
-      { type: 'checkpoint', x: 102, y: 26.8, id: 4 },
+      { type: 'platform', x: 103.5, y: 26.2, w: 3, h: 1.2, d: 3.6, color: '#475569' },
+      { type: 'checkpoint', x: 103.5, y: 26.8, id: 4 },
 
       // Final rooftop sprint
       { type: 'platform', x: 109.5, y: 26.8, w: 4.0, h: 1.0, d: 3.4, color: '#64748b' },
@@ -223,7 +224,7 @@ export const LEVELS = {
       { type: 'ladder', x: 43, y: 14.5, w: 1.2, h: 12.5, d: 1.4, color: '#f59e0b' },
       { type: 'platform', x: 47, y: 8.4, w: 6.5, h: 1.2, d: 3.8, color: '#292524' },
       { type: 'spinner', x: 47, y: 9.6, radius: 2.2, speed: 3.0 },
-      { type: 'checkpoint', x: 49.2, y: 9.0, id: 3 },
+      { type: 'checkpoint', x: 49.8, y: 9.0, id: 3 },
 
       // Bounce -> Timed -> Moving combo
       { type: 'bounce', x: 54.5, y: 9.0, w: 2.3, h: 0.5, d: 3.2, color: '#ec4899' },
@@ -235,10 +236,10 @@ export const LEVELS = {
 
       // Narrow stairs + double spinner bridge
       ...makeStairs(83, 16.8, 5, 1.3, 0.65, 1, '#dc2626'),
-      { type: 'platform', x: 92, y: 19.8, w: 8.5, h: 1.2, d: 3.6, color: '#292524' },
-      { type: 'spinner', x: 90, y: 21.0, radius: 2.3, speed: 3.2 },
-      { type: 'spinner', x: 94.5, y: 21.0, radius: 2.3, speed: -3.2 },
-      { type: 'checkpoint', x: 95.8, y: 20.4, id: 5 },
+      { type: 'platform', x: 92.5, y: 19.8, w: 9.5, h: 1.2, d: 3.6, color: '#292524' },
+      { type: 'spinner', x: 90, y: 21.0, radius: 2.1, speed: 3.2 },
+      { type: 'spinner', x: 94.2, y: 21.0, radius: 2.1, speed: -3.2 },
+      { type: 'checkpoint', x: 96.9, y: 20.4, id: 5 },
 
       // Final sprint + wall-kick finish
       { type: 'platform', x: 103.5, y: 20.4, w: 3.2, h: 1.0, d: 3.2, color: '#f59e0b' },
