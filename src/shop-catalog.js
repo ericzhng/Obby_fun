@@ -35,9 +35,15 @@ export const ICONS = {
   'trail:fire': '🔥',
   'trail:neon': '💡',
   'trail:rainbow': '🌈',
+  'trail:ice': '🧊',
+  'trail:toxic': '☣️',
+  'trail:galaxy': '🌌',
+  'trail:shadow': '🌑',
+  'trail:gold': '🏅',
 };
 
-export const LEVEL_ICONS = { easy: '🌼', medium: '🏙️', hard: '🌋', classic: '🌈' };
+// One icon per world (levels carry a `world` number)
+export const WORLD_ICONS = { 1: '🌼', 2: '🏙️', 3: '❄️', 4: '🏜️', 5: '🌋' };
 
 export const iconFor = (key, id) => ICONS[`${key}:${id}`] || '✨';
 export const categoryForKey = (key) => CATEGORIES.find((c) => c.key === key) || null;

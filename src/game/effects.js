@@ -4,6 +4,17 @@ import { sound } from '../audio.js';
 import { settings } from '../settings.js';
 import { WALK_SPEED, RUN_SPEED } from './constants.js';
 
+// [normal, boosted] colours of the single-colour trail cosmetics (rainbow is computed)
+const TRAIL_COLORS = {
+  fire: ['#fb923c', '#fef08a'],
+  neon: ['#22d3ee', '#e879f9'],
+  ice: ['#7dd3fc', '#e0f2fe'],
+  toxic: ['#84cc16', '#d9f99d'],
+  galaxy: ['#a78bfa', '#f0abfc'],
+  shadow: ['#475569', '#cbd5e1'],
+  gold: ['#facc15', '#fef9c3'],
+};
+
 export class EffectMethods {
   buildEffectAssets() {
     // Shared resources: created once, never per spawn (avoids leaking GPU buffers)
@@ -169,8 +180,8 @@ export class EffectMethods {
       else mat = this.trailMats.sprint;
     } else {
       let color;
-      if (kind === 'fire') color = boost ? '#fef08a' : '#fb923c';
-      else if (kind === 'neon') color = boost ? '#e879f9' : '#22d3ee';
+      const pair = TRAIL_COLORS[kind];
+      if (pair) color = boost ? pair[1] : pair[0];
       else {
         const hue = Math.floor(((this.levelTime * 0.9) % 1) * 24) / 24; // rainbow: 24 cached steps
         color = '#' + new THREE.Color().setHSL(hue, 0.9, 0.6).getHexString();

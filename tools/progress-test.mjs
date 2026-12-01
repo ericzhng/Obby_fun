@@ -9,7 +9,9 @@ const stub = () => new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toP
 globalThis.document = { createElement: () => ({ getContext: () => stub() }) };
 
 const P = await import('../src/progress.js');
-const { priceOf, COMPLETION_BONUS, CLUE_REWARD, LEVEL_UNLOCK_PRICE, REPLAY_REWARD } = await import('../src/shop.js');
+const { priceOf, COMPLETION_BONUS, CLUE_REWARD, LEVEL_UNLOCK_PRICE, REPLAY_REWARD, LEVEL_ORDER } = await import('../src/shop.js');
+// the campaign has 20 levels: refer to them by position instead of by name
+const [L0, L1, L2] = LEVEL_ORDER;
 const { DEFAULT_CHARACTER } = await import('../src/character.js');
 
 let failures = 0;
@@ -23,14 +25,15 @@ function check(cond, msg) {
 // --- fresh state
 P.resetProgress();
 check(P.wallet() === 0, 'fresh wallet is 0');
-check(P.isUnlocked('easy') && !P.isUnlocked('medium') && !P.isUnlocked('hard') && !P.isUnlocked('classic'), 'only Easy starts unlocked');
+check(P.isUnlocked(L0) && LEVEL_ORDER.slice(1).every((id) => !P.isUnlocked(id)), 'only the first level starts unlocked');
+check(LEVEL_ORDER.length === 20, `the campaign has 20 levels, got ${LEVEL_ORDER.length}`);
 check(P.owns('backGear', 'backpack') && !P.owns('backGear', 'jetpack'), 'default gear owned, jetpack locked');
 
 // --- first clear: coins + clues + bonus, unlocks next
 const run = { levelId: 'easy', coinIds: [0, 1, 2, 3, 4, 5, 6, 7], clueIds: ['easy-1', 'easy-2'], skips: 0 };
 let r = P.awardRun(run);
 check(r.total === 8 + 2 * CLUE_REWARD + COMPLETION_BONUS.easy, `first clear pays coins+clues+bonus, got ${r.total}`);
-check(r.unlockedNext === 'medium' && P.isUnlocked('medium'), 'clearing Easy unlocks Skyline');
+check(r.unlockedNext === L1 && P.isUnlocked(L1), 'clearing level 1 unlocks level 2');
 check(P.wallet() === r.total, 'wallet holds the reward');
 
 // --- no farming: replaying the same run pays nothing; only new items pay
@@ -44,19 +47,19 @@ check(r.total === 1 + CLUE_REWARD + REPLAY_REWARD, `only the new coin and clue p
 P.resetProgress();
 r = P.awardRun({ levelId: 'easy', coinIds: [0, 1], clueIds: [], skips: 2 });
 check(r.total === 2 && r.bonus === 0 && r.replay === 0, 'skipped run gets coins but no clear bonus or replay reward');
-check(!P.isUnlocked('medium') && !P.isCompleted('easy'), 'skipped run does not unlock the next level or count as cleared');
+check(!P.isUnlocked(L1) && !P.isCompleted('easy'), 'skipped run does not unlock the next level or count as cleared');
 r = P.awardRun({ levelId: 'easy', coinIds: [0, 1], clueIds: [], skips: 0 });
-check(r.bonus === COMPLETION_BONUS.easy && P.isUnlocked('medium'), 'a clean run afterwards still earns the first-clear bonus');
+check(r.bonus === COMPLETION_BONUS.easy && P.isUnlocked(L1), 'a clean run afterwards still earns the first-clear bonus');
 
 // --- unlocking with coins
 P.resetProgress();
-let u = P.unlockWithCoins('hard');
-check(!u.ok && u.reason === 'not enough coins' && !P.isUnlocked('hard'), 'cannot buy a level without enough coins');
+let u = P.unlockWithCoins(L2);
+check(!u.ok && u.reason === 'not enough coins' && !P.isUnlocked(L2), 'cannot buy a level without enough coins');
 P.awardRun({ levelId: 'easy', coinIds: Array.from({ length: 30 }, (_, i) => i), clueIds: [], skips: 0 }); // 30 + 10 = 40
 check(P.wallet() === 40, `wallet is 40, got ${P.wallet()}`);
-u = P.unlockWithCoins('hard');
-check(u.ok && P.isUnlocked('hard') && P.wallet() === 40 - LEVEL_UNLOCK_PRICE.hard, 'buying Volcano early spends its price');
-check(!P.unlockWithCoins('hard').ok, 'cannot buy a level twice');
+u = P.unlockWithCoins(L2);
+check(u.ok && P.isUnlocked(L2) && P.wallet() === 40 - LEVEL_UNLOCK_PRICE[L2], 'buying level 3 early spends its price');
+check(!P.unlockWithCoins(L2).ok, 'cannot buy a level twice');
 
 // --- cosmetics
 P.resetProgress();
@@ -81,7 +84,7 @@ check(P.sanitizeProgress('garbage').coins === 0 && P.sanitizeProgress(null).unlo
 
 P.resetProgress();
 P.migrateFromBests({ easy: { time: 50, coins: 3 }, medium: { time: 90, coins: 2 } });
-check(P.isCompleted('easy') && P.isCompleted('medium') && P.isUnlocked('hard') && !P.isUnlocked('classic'), 'existing best times migrate to completed + unlocked');
+check(P.isCompleted('easy') && P.isCompleted('medium') && P.isUnlocked(L1) && P.isUnlocked(P.nextLevel('medium')) && !P.isUnlocked('summit'), 'existing best times migrate to completed + unlocked');
 check(P.wallet() === 0, 'migration does not grant coins');
 
 // --- integration: a bot clears Easy in the real engine; its run stats pay out through the economy
@@ -109,7 +112,7 @@ check(P.wallet() === 0, 'migration does not grant coins');
   const paid = P.awardRun(stats);
   const expected = stats.coinIds.length + stats.clueIds.length * CLUE_REWARD + COMPLETION_BONUS.easy;
   check(paid.total === expected && P.wallet() === expected, `engine run pays ${expected}, got ${paid.total}`);
-  check(P.isUnlocked('medium'), 'clearing Easy in the engine unlocks Skyline');
+  check(P.isUnlocked(L1), 'clearing level 1 in the engine unlocks level 2');
   check(P.awardRun(stats).total === REPLAY_REWARD, 'paying the same engine run twice only gives the replay reward');
 }
 

@@ -147,24 +147,33 @@ shop.open({ key: 'trail', id: 'fire' });
 check(cardNamed('Fire') && cardNamed('Fire').has('selected') && cardNamed('Fire').has('locked'), 'open({key,id}) jumps to the right tab with the item selected');
 check(log.tryOns.at(-1) === 'trail:fire', 'and tries it on');
 
-// --- levels tab (wallet is 35 here: Volcano costs 40, Classic 60)
-shop.open({ level: 'hard' });
-check(cards().length === 3 && cards().every((c) => c.has('shop-level')), 'Levels tab lists the three unlockable levels');
-const levelCard = (name) => cards().find((c) => nameOf(c) === name);
-check(P.isUnlocked('medium') && levelCard('Skyline Rooftop Parkour').has('equipped') && buttonOf(levelCard('Skyline Rooftop Parkour')).disabled,
-  'a level unlocked by playing shows as unlocked');
-check(levelCard('Volcano Core Gauntlet').has('selected') && levelCard('Volcano Core Gauntlet').has('locked'), 'open({level}) selects that level');
-await buttonOf(levelCard('Volcano Core Gauntlet')).click();
-check(!P.isUnlocked('hard') && /Need 🪙 5 more/.test(log.toasts.at(-1)), 'a level you cannot afford shows a hint and stays locked');
+// --- levels tab (wallet is 35 here; level prices run from 20 for the 2nd level up to 110 for the 20th)
+const { LEVELS } = await import('../src/levels.js');
+const { LEVEL_ORDER, LEVEL_UNLOCK_PRICE } = await import('../src/shop.js');
+const [, L1, L2, L3] = LEVEL_ORDER; // L1 is already unlocked here: clearing level 1 earlier unlocked it for free
+const last = LEVEL_ORDER[LEVEL_ORDER.length - 1];
+shop.open({ level: last });
+check(cards().length === LEVEL_ORDER.length - 1 && cards().every((c) => c.has('shop-level')), `Levels tab lists the ${LEVEL_ORDER.length - 1} unlockable levels`);
+const levelCard = (id) => cards().find((c) => nameOf(c) === LEVELS[id].name);
+check(levelCard(last).has('selected') && levelCard(last).has('locked'), 'open({level}) selects that level');
+const missing = LEVEL_UNLOCK_PRICE[last] - P.wallet();
+await buttonOf(levelCard(last)).click();
+check(!P.isUnlocked(last) && new RegExp(`Need 🪙 ${missing} more`).test(log.toasts.at(-1)), 'a level you cannot afford shows a hint and stays locked');
 
-// clearing Skyline unlocks Volcano for free (+10 coins +15 bonus -> 60 coins)
-const clear = P.awardRun({ levelId: 'medium', coinIds: Array.from({ length: 10 }, (_, i) => i), clueIds: [], skips: 0 });
-check(clear.unlockedNext === 'hard' && P.wallet() === 60, `clearing Skyline unlocks Volcano and pays 25, wallet ${P.wallet()}`);
-shop.open({ level: 'classic' });
-check(buttonOf(levelCard('Volcano Core Gauntlet')).disabled && levelCard('Volcano Core Gauntlet').has('equipped'), 'the free unlock shows up in the shop');
-check(levelCard('Rainbow Classic Obby').has('selected'), 'open({level}) selects Rainbow Classic');
-await buttonOf(levelCard('Rainbow Classic Obby')).click();
-check(P.isUnlocked('classic') && P.wallet() === 0 && /Unlocked Rainbow/.test(log.toasts.at(-1)), 'buying a level with exactly enough coins unlocks it and spends the price');
+// level 2 is unlocked already (free, from clearing level 1) and shows that way
+check(levelCard(L1).has('equipped') && buttonOf(levelCard(L1)).disabled, 'a level unlocked by playing shows as unlocked');
+
+// an affordable locked level: buying it spends exactly its price
+const before = P.wallet();
+await buttonOf(levelCard(L2)).click();
+check(P.isUnlocked(L2) && P.wallet() === before - LEVEL_UNLOCK_PRICE[L2] && /Unlocked/.test(log.toasts.at(-1)), 'buying a level unlocks it and spends the price');
+check(levelCard(L2).has('equipped') && buttonOf(levelCard(L2)).disabled, 'and it shows as unlocked');
+
+// clearing a level unlocks the next one for free
+const clear = P.awardRun({ levelId: L2, coinIds: [0, 1, 2], clueIds: [], skips: 0 });
+check(clear.unlockedNext === L3, 'clearing a level unlocks the next');
+shop.open({ level: L3 });
+check(levelCard(L3).has('equipped') && buttonOf(levelCard(L3)).disabled, 'the free unlock shows up in the shop');
 
 // --- closing restores the real look
 shop.close();

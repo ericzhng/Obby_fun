@@ -3,7 +3,7 @@ import { LEVELS } from './levels.js';
 import { priceOf } from './shop.js';
 import { wallet, owns, buy, isUnlocked, unlockPrice, unlockWithCoins, previousLevel } from './progress.js';
 import { askConfirm } from './dialog.js';
-import { CATEGORIES, LEVELS_TAB, LEVEL_ICONS, iconFor, categoryForKey } from './shop-catalog.js';
+import { CATEGORIES, LEVELS_TAB, WORLD_ICONS, iconFor, categoryForKey } from './shop-catalog.js';
 
 /**
  * api: {
@@ -144,7 +144,7 @@ export function createShop(api) {
     const unlocked = isUnlocked(id);
     const isSel = selected && selected.level === id;
     const card = el('div', `shop-card shop-level ${unlocked ? 'equipped' : 'locked'} ${isSel ? 'selected' : ''}`);
-    card.append(el('div', 'shop-icon', LEVEL_ICONS[id] || '🏁'), el('div', 'shop-name', LEVELS[id].name));
+    card.append(el('div', 'shop-icon', WORLD_ICONS[LEVELS[id].world] || '🏁'), el('div', 'shop-name', LEVELS[id].name));
     card.append(
       el(
         'div',

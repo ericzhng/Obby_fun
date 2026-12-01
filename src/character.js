@@ -55,6 +55,11 @@ export const TRAILS = [
   { id: 'fire', label: 'Fire' },
   { id: 'neon', label: 'Neon' },
   { id: 'rainbow', label: 'Rainbow' },
+  { id: 'ice', label: 'Ice' },
+  { id: 'toxic', label: 'Toxic' },
+  { id: 'galaxy', label: 'Galaxy' },
+  { id: 'shadow', label: 'Shadow' },
+  { id: 'gold', label: 'Gold' },
 ];
 
 export const BACK_GEARS = [
