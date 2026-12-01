@@ -133,7 +133,11 @@ const game = new ObbyGame(document.getElementById('game-canvas'), {
 
     let badge = '';
     const pk = info.parkourState;
-    if (pk?.airDashing) badge = '💨 AIR DASH';
+    if (pk?.grappling) badge = '🪝 SWINGING';
+    else if (pk?.ziplining) badge = '⚡ GRINDING';
+    else if (pk?.monkeyBars) badge = '🐒 MONKEY BARS';
+    else if (pk?.wallRunning) badge = '🏃 WALL RUN';
+    else if (pk?.airDashing) badge = '💨 AIR DASH';
     else if (pk?.rolling) badge = '🤸 LANDING ROLL';
     else if (pk?.vaulting) badge = '🏃 LEDGE VAULT';
     else if (pk?.sliding) badge = '⚡ SLIDING';

@@ -71,8 +71,10 @@ export const LEVELS = {
       { type: 'platform', x: 83.5, y: 17.2, w: 6.5, h: 1.2, d: 4.2, color: '#22c55e' },
       { type: 'checkpoint', x: 83.5, y: 17.8, id: 3 },
 
-      // Sprint bridge (double-tap arrow!)
+      // Sprint bridge (double-tap arrow or Shift!) + Parkour Vault Box & Wall-Run
       { type: 'platform', x: 92, y: 17.2, w: 5.0, h: 1.0, d: 3.6, color: '#facc15' },
+      { type: 'vaultbox', x: 92.2, y: 18.2, w: 1.0, h: 1.0, d: 3.2, color: '#fb923c' },
+      { type: 'wallrun', x: 96.8, y: 19.8, w: 7.2, h: 4.2, color: '#0ea5e9' },
       { type: 'platform', x: 101.5, y: 17.4, w: 4.8, h: 1.0, d: 3.6, color: '#facc15' },
 
       // Finish plaza
@@ -126,8 +128,9 @@ export const LEVELS = {
       { type: 'platform', x: 30, y: 5.2, w: 5.5, h: 1.2, d: 3.8, color: '#475569' },
       { type: 'checkpoint', x: 30, y: 5.8, id: 1 },
 
-      // Double-tap run jump over hazard pit
+      // Double-tap / Shift run jump or Wall-Run over hazard pit
       { type: 'hazard', x: 36.5, y: 4.2, w: 5.5, h: 0.6, d: 3.8 },
+      { type: 'wallrun', x: 36.8, y: 8.0, w: 7.4, h: 4.4, color: '#0ea5e9' },
       { type: 'platform', x: 43, y: 5.4, w: 4.8, h: 1.2, d: 3.8, color: '#64748b' },
 
       // Vertical Wall-Jump Chimney
@@ -140,7 +143,8 @@ export const LEVELS = {
       { type: 'ladder', x: 60.5, y: 13.8, w: 1.2, h: 9.0, d: 1.4, color: '#38bdf8' },
       { type: 'platform', x: 63.5, y: 9.4, w: 5.0, h: 1.0, d: 3.4, color: '#818cf8' },
 
-      // Moving elevator + horizontal mover
+      // Moving elevator + horizontal mover (or overhead Zipline shortcut!)
+      { type: 'zipline', x1: 60.0, y1: 22.0, x2: 71.5, y2: 23.4, color: '#f59e0b' },
       { type: 'moving', x: 65.5, y: 19.5, w: 3.8, h: 0.9, d: 3.4, moveX: 0, moveY: 3.2, speed: 1.7, color: '#06b6d4' },
       { type: 'moving', x: 73.5, y: 21.5, w: 3.8, h: 0.9, d: 3.4, moveX: 3.5, moveY: 0, speed: 1.8, color: '#06b6d4' },
       { type: 'platform', x: 82, y: 21.5, w: 6.5, h: 1.2, d: 4.0, color: '#475569' },
@@ -155,8 +159,9 @@ export const LEVELS = {
       { type: 'platform', x: 103.5, y: 26.2, w: 3, h: 1.2, d: 3.6, color: '#475569' },
       { type: 'checkpoint', x: 103.5, y: 26.8, id: 4 },
 
-      // Final rooftop sprint
+      // Final rooftop sprint + Grapple Anchor
       { type: 'platform', x: 109.5, y: 26.8, w: 4.0, h: 1.0, d: 3.4, color: '#64748b' },
+      { type: 'grapple', x: 113.5, y: 31.8, radius: 7.5, color: '#c084fc' },
       { type: 'platform', x: 117.5, y: 27.2, w: 8.5, h: 1.4, d: 4.8, color: '#22c55e' },
       { type: 'finish', x: 119, y: 27.9 },
     ],
@@ -226,8 +231,9 @@ export const LEVELS = {
       { type: 'spinner', x: 47, y: 9.6, radius: 2.2, speed: 3.0 },
       { type: 'checkpoint', x: 49.8, y: 9.0, id: 3 },
 
-      // Bounce -> Timed -> Moving combo
+      // Bounce -> Timed / Monkey Bars -> Moving combo
       { type: 'bounce', x: 54.5, y: 9.0, w: 2.3, h: 0.5, d: 3.2, color: '#ec4899' },
+      { type: 'monkeybars', x: 62.0, y: 17.8, w: 7.0, color: '#fb923c' },
       { type: 'timed', x: 61.5, y: 13.8, w: 3.2, h: 0.8, d: 3.2, period: 3.0, phase: 0.4, color: '#f97316' },
       { type: 'moving', x: 69, y: 14.2, w: 3.4, h: 0.9, d: 3.2, moveX: 3.4, moveY: 1.8, speed: 2.1, color: '#eab308' },
 
@@ -241,8 +247,9 @@ export const LEVELS = {
       { type: 'spinner', x: 94.2, y: 21.0, radius: 2.1, speed: -3.2 },
       { type: 'checkpoint', x: 96.9, y: 20.4, id: 5 },
 
-      // Final sprint + wall-kick finish
+      // Final sprint + Springboard + wall-kick finish
       { type: 'platform', x: 103.5, y: 20.4, w: 3.2, h: 1.0, d: 3.2, color: '#f59e0b' },
+      { type: 'springboard', x: 104.5, y: 21.05, w: 1.6, h: 0.35, d: 3.0, color: '#22d3ee' },
       { type: 'walljump', x: 109.5, y: 24.5, w: 1.2, h: 9.0, d: 3.6, color: '#ef4444' },
       { type: 'platform', x: 114.5, y: 26.5, w: 8.5, h: 1.4, d: 4.8, color: '#22c55e' },
       { type: 'finish', x: 116, y: 27.2 },

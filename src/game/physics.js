@@ -12,6 +12,8 @@ import {
   WALL_JUMP_VX,
   WALL_JUMP_VY,
   WALL_COYOTE_TIME,
+  WALL_RUN_MAX_TIME,
+  WALL_RUN_SPEED,
   CLIMB_SPEED,
   PLAYER_HALF_W,
   PLAYER_HEIGHT,
@@ -71,6 +73,10 @@ export class PhysicsMethods {
     if (this.activeZipline === undefined) this.activeZipline = null;
     if (this.activeMonkeyBars === undefined) this.activeMonkeyBars = null;
     if (this.activeGrapple === undefined) this.activeGrapple = null;
+    this.wallRunCooldown ??= 0;
+    this.ziplineCooldown ??= 0;
+    this.monkeyCooldown ??= 0;
+    this.grappleCooldown ??= 0;
     if (this.flowCombo === undefined) this.flowCombo = 0;
     if (this.flowTimer === undefined) this.flowTimer = 0;
     if (this.flowTier === undefined) this.flowTier = 0;
@@ -123,6 +129,11 @@ export class PhysicsMethods {
     this.activeZipline = null;
     this.activeMonkeyBars = null;
     this.activeGrapple = null;
+    this.wallRunCooldown = 0;
+    this.ziplineCooldown = 0;
+    this.monkeyCooldown = 0;
+    this.grappleCooldown = 0;
+    if (this.grappleRope) this.grappleRope.visible = false;
     this.flowCombo = 0;
     this.flowTimer = 0;
     this.flowTier = 0;
@@ -144,6 +155,355 @@ export class PhysicsMethods {
     this._lastLevel = this.currentLevel || null;
     this._lastLevelTime = this.levelTime || 0;
     this._sawSnapCamera = !!this.snapCamera;
+  }
+
+  isTraversingParkour() {
+    return !!(this.activeWallRun || this.activeZipline || this.activeMonkeyBars || this.activeGrapple);
+  }
+
+  updateGrappleRopeVisual() {
+    if (!this.grappleRope) return;
+    if (!this.activeGrapple) {
+      this.grappleRope.visible = false;
+      return;
+    }
+    const ax = this.activeGrapple.anchor.x;
+    const ay = this.activeGrapple.anchor.y;
+    const hx = this.px;
+    const hy = this.py + 1.25;
+    const dx = ax - hx;
+    const dy = ay - hy;
+    const len = Math.max(0.1, Math.hypot(dx, dy));
+    this.grappleRope.visible = true;
+    this.grappleRope.position.set((ax + hx) / 2, (ay + hy) / 2, 0);
+    this.grappleRope.scale.set(1, len, 1);
+    this.grappleRope.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
+  }
+
+  trySprintVaultBox(c, moveDir) {
+    if (c.type !== 'vaultbox') return false;
+    const top = c.y + c.h / 2;
+    const sprintingNow = this.sprinting || this.boostTimer > 0 || Math.abs(this.vx) >= RUN_SPEED * 0.9;
+    const hitDir = this.vx > 0 ? 1 : this.vx < 0 ? -1 : moveDir;
+    if (!sprintingNow || hitDir === 0 || top - this.py > 1.75) return false;
+
+    this.py = top + 0.04;
+    this.vy = Math.max(this.vy, 7.2);
+    this.vx = hitDir * Math.max(Math.abs(this.vx), VAULT_BOOST_SPEED);
+    this.facing = hitDir;
+    this.onGround = false;
+    this.sliding = false;
+    this.slideTimer = 0;
+    this.vaulting = true;
+    this.vaultTimer = 0.24;
+    this.vaultJumpWindow = 0.22;
+    this.vaultDir = hitDir;
+    this.boostTimer = Math.max(this.boostTimer, 0.75);
+    this.airDashAvailable = true;
+    sound.jump();
+    this.awardFlowMove?.('vaultBox');
+    this.spawnBurst?.(this.px, top + 0.1, '#facc15', 8);
+    return true;
+  }
+
+  updateParkourTraversal(dt) {
+    if (this.wallRunCooldown > 0) this.wallRunCooldown = Math.max(0, this.wallRunCooldown - dt);
+    if (this.ziplineCooldown > 0) this.ziplineCooldown = Math.max(0, this.ziplineCooldown - dt);
+    if (this.monkeyCooldown > 0) this.monkeyCooldown = Math.max(0, this.monkeyCooldown - dt);
+    if (this.grappleCooldown > 0) this.grappleCooldown = Math.max(0, this.grappleCooldown - dt);
+
+    const left = !!(this.keys['ArrowLeft'] || this.keys['KeyA']);
+    const right = !!(this.keys['ArrowRight'] || this.keys['KeyD']);
+    const moveDir = left && !right ? -1 : right && !left ? 1 : 0;
+    const down = !!(this.keys['ArrowDown'] || this.keys['KeyS']);
+    const jumpHeld = !!(this.keys['ArrowUp'] || this.keys['KeyW'] || this.keys['Space']);
+
+    // 1. Active Grapple Swing
+    if (this.activeGrapple) {
+      const gState = this.activeGrapple;
+      gState.elapsed += dt;
+      const g = -GRAVITY; // 32
+      const L = gState.ropeLen;
+      gState.omega += -(g / L) * Math.sin(gState.angle) * dt;
+      if (moveDir !== 0) {
+        gState.omega += (moveDir * 4.5 / L) * dt;
+      }
+      gState.omega = Math.max(-6.5, Math.min(6.5, gState.omega));
+      gState.angle += gState.omega * dt;
+
+      const ax = gState.anchor.x;
+      const ay = gState.anchor.y;
+      this.px = ax + Math.sin(gState.angle) * L;
+      this.py = ay - Math.cos(gState.angle) * L - 1.2;
+      this.vx = Math.cos(gState.angle) * gState.omega * L;
+      this.vy = Math.sin(gState.angle) * gState.omega * L;
+      if (Math.abs(this.vx) > 0.5) this.facing = Math.sign(this.vx);
+      this.onGround = false;
+      this.airDashAvailable = true;
+      this.updateGrappleRopeVisual();
+
+      const wantRelease =
+        this.jumpBuffer > 0 ||
+        down ||
+        (gState.elapsed > 0.12 && this.grappleBuffer > 0);
+      if (wantRelease) {
+        const boostDir = moveDir !== 0 ? moveDir : Math.abs(this.vx) > 0.5 ? Math.sign(this.vx) : this.facing;
+        if (this.jumpBuffer > 0) {
+          this.vy = Math.max(this.vy + 4.5, JUMP_VEL * 0.85);
+          this.vx = boostDir * Math.max(Math.abs(this.vx) * 1.08, RUN_SPEED);
+          this.jumpBuffer = 0;
+          sound.jump();
+        } else if (down) {
+          this.vy = Math.min(this.vy, -2);
+        } else {
+          this.vy = Math.max(this.vy, 6.5);
+          this.grappleBuffer = 0;
+        }
+        this.activeGrapple = null;
+        this.grappleCooldown = 0.28;
+        this.updateGrappleRopeVisual();
+        this.awardFlowMove?.('grapple');
+      }
+      return;
+    }
+
+    // 2. Active Zipline / Grind Rail
+    if (this.activeZipline) {
+      const zState = this.activeZipline;
+      const zip = zState.zip;
+      const slopeSign = zState.dir > 0 ? -zip.dy / zip.len : zip.dy / zip.len;
+      const targetSpeed = Math.max(RUN_SPEED * 1.15, zState.speed + slopeSign * 14 * dt);
+      zState.speed = Math.min(20, targetSpeed);
+      const dtParam = (zState.dir * zState.speed * dt) / zip.len;
+      zState.t += dtParam;
+
+      const clampedT = Math.max(0, Math.min(1, zState.t));
+      const rx = zip.x1 + zip.dx * clampedT;
+      const ry = zip.y1 + zip.dy * clampedT;
+      this.px = rx;
+      this.py = ry - PLAYER_HEIGHT * 0.88;
+      this.vx = zState.dir * zState.speed;
+      this.vy = (zState.dir * zState.speed * zip.dy) / zip.len;
+      this.facing = zState.dir;
+      this.onGround = false;
+      this.airDashAvailable = true;
+
+      if (Math.random() < 0.45 * dt * 60) {
+        this.spawnBurst?.(rx, ry, '#fde047', 1);
+      }
+
+      if (down) {
+        this.activeZipline = null;
+        this.ziplineCooldown = 0.3;
+        this.vy = -2.5;
+        return;
+      }
+      if (this.jumpBuffer > 0) {
+        this.activeZipline = null;
+        this.ziplineCooldown = 0.25;
+        this.vy = JUMP_VEL * 0.96;
+        this.vx = zState.dir * Math.max(RUN_SPEED, zState.speed);
+        this.jumpBuffer = 0;
+        sound.jump();
+        this.awardFlowMove?.('zipline');
+        return;
+      }
+      if (zState.t >= 1 || zState.t <= 0) {
+        this.activeZipline = null;
+        this.ziplineCooldown = 0.25;
+        this.vy = Math.max(5.0, this.vy + 4.5);
+        this.awardFlowMove?.('zipline');
+      }
+      return;
+    }
+
+    // 3. Active Monkey Bars
+    if (this.activeMonkeyBars) {
+      const bar = this.activeMonkeyBars.bar;
+      const climbSpeed = this.sprinting ? RUN_SPEED * 0.85 : WALK_SPEED * 1.15;
+      this.vx = moveDir * climbSpeed;
+      this.vy = 0;
+      this.px += this.vx * dt;
+      this.py = bar.y - PLAYER_HEIGHT;
+      this.onGround = false;
+      this.airDashAvailable = true;
+
+      if (down) {
+        this.activeMonkeyBars = null;
+        this.monkeyCooldown = 0.3;
+        this.vy = -2.5;
+        return;
+      }
+      if (this.jumpBuffer > 0) {
+        this.activeMonkeyBars = null;
+        this.monkeyCooldown = 0.25;
+        this.vy = JUMP_VEL * 0.92;
+        this.vx = (moveDir !== 0 ? moveDir : this.facing) * Math.max(WALK_SPEED, Math.abs(this.vx));
+        this.jumpBuffer = 0;
+        sound.jump();
+        this.awardFlowMove?.('monkeyBars');
+        return;
+      }
+      if (this.px < bar.left - 0.25 || this.px > bar.right + 0.25) {
+        this.activeMonkeyBars = null;
+        this.monkeyCooldown = 0.22;
+        this.vy = 2.0;
+        this.awardFlowMove?.('monkeyBars');
+      }
+      return;
+    }
+
+    // 4. Active 2.5D Wall-Run
+    if (this.activeWallRun) {
+      const wr = this.activeWallRun;
+      wr.timer -= dt;
+      const progress = 1 - wr.timer / WALL_RUN_MAX_TIME;
+      this.vx = wr.dir * Math.max(WALL_RUN_SPEED, Math.abs(this.vx));
+      this.vy = progress < 0.65 ? 0.6 : -2.2 * ((progress - 0.65) / 0.35);
+      this.px += this.vx * dt;
+      this.py += this.vy * dt;
+      this.facing = wr.dir;
+      this.sprinting = true;
+      this.onGround = false;
+      this.airDashAvailable = true;
+
+      this.resolveHorizontal(wr.dir);
+      if (Math.random() < 0.35 * dt * 60) {
+        this.spawnBurst?.(this.px, this.py + 0.3, '#38bdf8', 1);
+      }
+
+      if (this.jumpBuffer > 0) {
+        this.activeWallRun = null;
+        this.wallRunCooldown = 0.28;
+        this.vy = JUMP_VEL * 1.02;
+        this.vx = wr.dir * Math.max(RUN_SPEED, Math.abs(this.vx));
+        this.jumpBuffer = 0;
+        sound.wallJump();
+        this.squash = -0.5;
+        this.spawnBurst?.(this.px, this.py + 0.8, '#38bdf8', 8);
+        this.awardFlowMove?.('wallRun');
+        return;
+      }
+
+      const p = wr.panel;
+      const inX = this.px >= p.x - p.w / 2 && this.px <= p.x + p.w / 2;
+      const inY = this.py + 0.9 >= p.y - p.h / 2 && this.py + 0.9 <= p.y + p.h / 2;
+      if (wr.timer <= 0 || !inX || !inY || down || (moveDir !== 0 && moveDir !== wr.dir)) {
+        this.activeWallRun = null;
+        this.wallRunCooldown = 0.25;
+      }
+      return;
+    }
+
+    // --- Entry checks (when airborne & not already traversing) ---
+    if (this.onGround) return;
+
+    // Try Grapple Anchor (KeyE/F or airborne Space when no coyote/wall-kick/airJump)
+    const anchors = this.grappleAnchors || [];
+    const wantGrapple =
+      this.grappleCooldown <= 0 &&
+      anchors.length > 0 &&
+      (this.grappleBuffer > 0 ||
+        (this.jumpBuffer > 0 &&
+          this.coyoteTimer <= 0 &&
+          this.wallSlideDir === 0 &&
+          this.wallCoyoteTimer <= 0 &&
+          this.airJumps <= 0));
+    if (wantGrapple) {
+      let best = null;
+      let bestDist = Infinity;
+      for (const a of anchors) {
+        if (a.y <= this.py + 0.4) continue;
+        const d = Math.hypot(this.px - a.x, this.py + 1.2 - a.y);
+        if (d <= a.radius && d < bestDist) {
+          best = a;
+          bestDist = d;
+        }
+      }
+      if (best) {
+        const ropeLen = Math.max(2.2, Math.min(best.radius, bestDist));
+        const angle = Math.atan2(this.px - best.x, -(this.py + 1.2 - best.y));
+        const tanVel = this.vx * Math.cos(angle) + this.vy * Math.sin(angle);
+        const minSwing = (moveDir !== 0 ? moveDir : this.facing) * Math.max(9.0, Math.abs(this.vx));
+        const omega = (Math.abs(tanVel) > 4 ? tanVel : minSwing) / ropeLen;
+        this.activeGrapple = { anchor: best, ropeLen, angle, omega, elapsed: 0 };
+        this.grappleBuffer = 0;
+        this.jumpBuffer = 0;
+        this.airDashing = false;
+        this.airDashTimer = 0;
+        this.updateGrappleRopeVisual();
+        sound.jump();
+        return;
+      }
+    }
+
+    // Try Zipline / Grind Rail
+    const zips = this.ziplines || [];
+    if (this.ziplineCooldown <= 0 && zips.length > 0 && this.vy <= 8) {
+      for (const zip of zips) {
+        if (this.px < zip.minX - 0.3 || this.px > zip.maxX + 0.3) continue;
+        const t = Math.max(0, Math.min(1, (this.px - zip.x1) / (zip.dx || 0.0001)));
+        const ry = zip.y1 + zip.dy * t;
+        const handY = this.py + PLAYER_HEIGHT * 0.88;
+        if (Math.abs(handY - ry) <= 0.85) {
+          const dir = moveDir !== 0 ? moveDir : Math.abs(this.vx) > 0.5 ? Math.sign(this.vx) : this.facing;
+          this.activeZipline = {
+            zip,
+            t,
+            dir,
+            speed: Math.max(RUN_SPEED * 1.15, Math.abs(this.vx)),
+          };
+          this.airDashing = false;
+          this.airDashTimer = 0;
+          sound.checkpoint();
+          this.spawnBurst?.(this.px, ry, '#fde047', 6);
+          return;
+        }
+      }
+    }
+
+    // Try Monkey Bars
+    const bars = this.monkeyBars || [];
+    if (this.monkeyCooldown <= 0 && bars.length > 0 && this.vy <= 4.5 && !down) {
+      for (const bar of bars) {
+        if (this.px >= bar.left && this.px <= bar.right) {
+          const topY = this.py + PLAYER_HEIGHT;
+          if (Math.abs(topY - bar.y) <= 0.6) {
+            this.activeMonkeyBars = { bar };
+            this.py = bar.y - PLAYER_HEIGHT;
+            this.vy = 0;
+            this.airDashing = false;
+            this.airDashTimer = 0;
+            sound.checkpoint();
+            return;
+          }
+        }
+      }
+    }
+
+    // Try 2.5D Wall-Run Panel
+    const panels = this.wallRunPanels || [];
+    if (
+      this.wallRunCooldown <= 0 &&
+      panels.length > 0 &&
+      moveDir !== 0 &&
+      (jumpHeld || this.sprinting || Math.abs(this.vx) >= WALK_SPEED * 0.85) &&
+      this.vy > -10
+    ) {
+      for (const p of panels) {
+        const inX = this.px >= p.x - p.w / 2 && this.px <= p.x + p.w / 2;
+        const inY = this.py + 0.9 >= p.y - p.h / 2 && this.py + 0.9 <= p.y + p.h / 2;
+        if (inX && inY) {
+          this.activeWallRun = { panel: p, dir: moveDir, timer: WALL_RUN_MAX_TIME };
+          this.vy = Math.max(0, this.vy * 0.25);
+          this.airDashing = false;
+          this.airDashTimer = 0;
+          this.awardFlowMove?.('wallRun');
+          sound.sprint();
+          return;
+        }
+      }
+    }
   }
 
   getPlayerHeight() {
@@ -580,6 +940,7 @@ export class PhysicsMethods {
         const ledgeDiff = top - this.py;
         const hitDir = this.vx > 0 ? 1 : this.vx < 0 ? -1 : 0;
         if (
+          c.type !== 'vaultbox' &&
           ledgeDiff > VAULT_MIN_H &&
           ledgeDiff <= VAULT_MAX_H &&
           hitDir !== 0 &&
@@ -665,6 +1026,18 @@ export class PhysicsMethods {
               sound.bounce();
               this.squash = -1;
               this.spawnBurst(this.px, top + 0.1, '#ec4899', 10);
+            } else if (c.type === 'springboard' && (this.sprinting || this.boostTimer > 0 || Math.abs(this.vx) >= RUN_SPEED * 0.85)) {
+              const dir = Math.abs(this.vx) > 0.5 ? Math.sign(this.vx) : this.facing;
+              this.vy = JUMP_VEL * 1.28;
+              this.vx = dir * Math.max(Math.abs(this.vx), VAULT_BOOST_SPEED * 1.08);
+              this.facing = dir;
+              this.onGround = false;
+              this.airDashAvailable = true;
+              this.boostTimer = Math.max(this.boostTimer, 0.8);
+              sound.bounce();
+              this.squash = -0.9;
+              this.spawnBurst(this.px, top + 0.1, '#22d3ee', 10);
+              this.awardFlowMove?.('springboard');
             } else {
               this.vy = 0;
               this.onGround = true;

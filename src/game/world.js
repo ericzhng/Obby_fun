@@ -19,6 +19,11 @@ export class WorldMethods {
     this.clueMeshes = [];
     this.coinMeshes = [];
     this.djOrbs = [];
+    this.wallRunPanels = [];
+    this.ziplines = [];
+    this.monkeyBars = [];
+    this.grappleAnchors = [];
+    this.grappleRope = null;
     this.finishMesh = null;
     this.lavaMesh = null;
 
@@ -142,18 +147,162 @@ export class WorldMethods {
         return;
       }
 
-      // Standard / Moving / Bounce / WallJump / Hazard / Timed / Ice / Conveyor / Crumble / Speed
+      if (p.type === 'wallrun') {
+        const z = p.z ?? -1.65;
+        const d = p.d || 0.36;
+        const group = new THREE.Group();
+        group.position.set(p.x, p.y, z);
+        const panelMat = new THREE.MeshStandardMaterial({
+          color: p.color || '#0ea5e9',
+          roughness: 0.45,
+          metalness: 0.15,
+        });
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, d), panelMat);
+        panel.receiveShadow = true;
+        group.add(panel);
+
+        const stripeMat = new THREE.MeshStandardMaterial({
+          color: '#38bdf8',
+          emissive: '#0284c7',
+          emissiveIntensity: 0.55,
+        });
+        for (let sy = -p.h / 2 + 0.8; sy <= p.h / 2 - 0.8; sy += 1.2) {
+          const stripe = new THREE.Mesh(new THREE.BoxGeometry(p.w * 0.92, 0.14, d + 0.05), stripeMat);
+          stripe.position.set(0, sy, 0);
+          group.add(stripe);
+        }
+        this.levelGroup.add(group);
+        this.wallRunPanels.push({ x: p.x, y: p.y, w: p.w, h: p.h, z, group, mesh: group });
+        return;
+      }
+
+      if (p.type === 'zipline') {
+        const x1 = p.x1 ?? (p.x - (p.w || 10) / 2);
+        const y1 = p.y1 ?? p.y;
+        const x2 = p.x2 ?? (p.x + (p.w || 10) / 2);
+        const y2 = p.y2 ?? (p.y + (p.dy || 0));
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.max(0.5, Math.hypot(dx, dy));
+        const cx = (x1 + x2) / 2;
+        const cy = (y1 + y2) / 2;
+        const group = new THREE.Group();
+
+        const railMat = new THREE.MeshStandardMaterial({
+          color: p.color || '#f59e0b',
+          emissive: '#d97706',
+          emissiveIntensity: 0.45,
+          metalness: 0.5,
+          roughness: 0.25,
+        });
+        const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, len, 10), railMat);
+        rail.position.set(cx, cy, 0);
+        rail.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
+        group.add(rail);
+
+        const postMat = new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.4 });
+        const startCap = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), postMat);
+        startCap.position.set(x1, y1, 0);
+        const endCap = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), postMat);
+        endCap.position.set(x2, y2, 0);
+        group.add(startCap, endCap);
+
+        this.levelGroup.add(group);
+        this.ziplines.push({
+          x1,
+          y1,
+          x2,
+          y2,
+          dx,
+          dy,
+          len,
+          minX: Math.min(x1, x2),
+          maxX: Math.max(x1, x2),
+          group,
+        });
+        return;
+      }
+
+      if (p.type === 'monkeybars') {
+        const w = p.w || 8;
+        const d = p.d || 1.3;
+        const group = new THREE.Group();
+        group.position.set(p.x, p.y, 0);
+        const railMat = new THREE.MeshStandardMaterial({
+          color: p.color || '#fb923c',
+          metalness: 0.35,
+          roughness: 0.35,
+        });
+        const frontRail = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, w, 10), railMat);
+        frontRail.rotation.z = Math.PI / 2;
+        frontRail.position.set(0, 0, d * 0.42);
+        const backRail = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, w, 10), railMat);
+        backRail.rotation.z = Math.PI / 2;
+        backRail.position.set(0, 0, -d * 0.42);
+        group.add(frontRail, backRail);
+
+        const rungs = Math.max(2, Math.floor(w / 1.1));
+        for (let i = 0; i <= rungs; i++) {
+          const rx = -w / 2 + (w * i) / rungs;
+          const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, d * 0.86, 8), railMat);
+          rung.rotation.x = Math.PI / 2;
+          rung.position.set(rx, 0, 0);
+          group.add(rung);
+        }
+        this.levelGroup.add(group);
+        this.monkeyBars.push({
+          x: p.x,
+          y: p.y,
+          w,
+          left: p.x - w / 2,
+          right: p.x + w / 2,
+          group,
+        });
+        return;
+      }
+
+      if (p.type === 'grapple') {
+        const radius = p.radius || 7.5;
+        const group = new THREE.Group();
+        group.position.set(p.x, p.y, 0);
+        const core = new THREE.Mesh(
+          new THREE.TorusGeometry(0.32, 0.09, 10, 20),
+          new THREE.MeshStandardMaterial({
+            color: p.color || '#c084fc',
+            emissive: '#9333ea',
+            emissiveIntensity: 0.85,
+            metalness: 0.4,
+          })
+        );
+        const rangeRing = new THREE.Mesh(
+          new THREE.RingGeometry(radius - 0.08, radius, 36),
+          new THREE.MeshBasicMaterial({
+            color: '#e9d5ff',
+            transparent: true,
+            opacity: 0.14,
+            side: THREE.DoubleSide,
+          })
+        );
+        group.add(core, rangeRing);
+        this.levelGroup.add(group);
+        this.grappleAnchors.push({ x: p.x, y: p.y, radius, group, core });
+        return;
+      }
+
+      // Standard / Moving / Bounce / WallJump / Hazard / Timed / Ice / Conveyor / Crumble / Speed / VaultBox / Springboard
       const isHazard = p.type === 'hazard';
       const isBounce = p.type === 'bounce';
       const isWall = p.type === 'walljump';
+      const isVaultBox = p.type === 'vaultbox';
+      const isSpringboard = p.type === 'springboard';
       const isTimed = p.type === 'timed' || p.type === 'crumble';
       const mk = (map) =>
         new THREE.MeshStandardMaterial({
-          color: isHazard ? '#ef4444' : p.color || '#38bdf8',
+          color: isHazard ? '#ef4444' : p.color || (isVaultBox ? '#fb923c' : isSpringboard ? '#22d3ee' : '#38bdf8'),
           roughness: isHazard ? 0.3 : p.type === 'ice' ? 0.1 : 0.55,
           metalness: isWall ? 0.2 : 0.08,
-          emissive: isHazard ? '#b91c1c' : isBounce ? '#9d174d' : p.type === 'speed' ? '#ca8a04' : '#000000',
-          emissiveIntensity: isHazard ? 0.7 : isBounce ? 0.4 : p.type === 'speed' ? 0.6 : 0,
+          emissive: isHazard ? '#b91c1c' : isBounce ? '#9d174d' : p.type === 'speed' ? '#ca8a04' : isSpringboard ? '#0891b2' : '#000000',
+          emissiveIntensity: isHazard ? 0.7 : isBounce ? 0.4 : p.type === 'speed' ? 0.6 : isSpringboard ? 0.5 : 0,
           transparent: isTimed || p.type === 'ice',
           opacity: p.type === 'ice' ? 0.85 : 1,
           map: map || null,
@@ -198,6 +347,25 @@ export class WorldMethods {
         }
       }
 
+      if (isVaultBox) {
+        const cap = new THREE.Mesh(
+          new THREE.BoxGeometry(p.w + 0.06, 0.18, (p.d || 3.6) + 0.04),
+          new THREE.MeshStandardMaterial({ color: '#fef08a', emissive: '#eab308', emissiveIntensity: 0.35 })
+        );
+        cap.position.set(0, p.h / 2 - 0.08, 0);
+        mesh.add(cap);
+      }
+
+      if (isSpringboard) {
+        const pad = new THREE.Mesh(
+          new THREE.BoxGeometry(p.w * 0.86, 0.16, (p.d || 3.6) * 0.85),
+          new THREE.MeshStandardMaterial({ color: '#67e8f9', emissive: '#06b6d4', emissiveIntensity: 0.65 })
+        );
+        pad.position.set(0, p.h / 2 + 0.06, 0);
+        pad.rotation.z = 0.08;
+        mesh.add(pad);
+      }
+
       this.colliders.push({
         ...p,
         baseX: p.x,
@@ -211,6 +379,15 @@ export class WorldMethods {
         crumbleTimer: 0,
       });
     });
+
+    // Dynamic grapple rope mesh (hidden until swinging)
+    if (this.grappleAnchors.length > 0) {
+      const ropeGeo = new THREE.CylinderGeometry(0.04, 0.04, 1, 8);
+      const ropeMat = new THREE.MeshBasicMaterial({ color: '#e9d5ff' });
+      this.grappleRope = new THREE.Mesh(ropeGeo, ropeMat);
+      this.grappleRope.visible = false;
+      this.levelGroup.add(this.grappleRope);
+    }
 
     // Clues
     lvl.clues.forEach((clue) => {
