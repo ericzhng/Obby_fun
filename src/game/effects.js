@@ -164,8 +164,8 @@ export class EffectMethods {
     const flowTier = this.flowTier || 0;
     let mat;
     if (kind === 'default') {
-      if (boost) mat = this.trailMats.boost;
-      else if (flowTier >= 1 && flowTier <= 4) mat = this.trailMats[`flow${flowTier}`];
+      if (flowTier >= 1 && flowTier <= 4) mat = this.trailMats[`flow${flowTier}`];
+      else if (boost) mat = this.trailMats.boost;
       else mat = this.trailMats.sprint;
     } else {
       let color;

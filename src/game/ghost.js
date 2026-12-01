@@ -5,16 +5,16 @@ import { GHOST_SAMPLE_HZ } from './constants.js';
 const GHOST_STORAGE_KEY = 'obby_fun_ghost_v1';
 
 /**
- * Evaluate Time Trial Medal ('Gold' | 'Silver' | 'Bronze' | null) for a run time.
+ * Evaluate Time Trial Medal ('gold' | 'silver' | 'bronze' | null) for a run time.
  * @param {number} time
  * @param {{ gold?: number, silver?: number, bronze?: number } | null | undefined} medals
  */
 export function evaluateMedal(time, medals) {
   if (!medals || typeof medals !== 'object') return null;
   if (typeof time !== 'number' || !Number.isFinite(time) || time < 0) return null;
-  if (typeof medals.gold === 'number' && time <= medals.gold) return 'Gold';
-  if (typeof medals.silver === 'number' && time <= medals.silver) return 'Silver';
-  if (typeof medals.bronze === 'number' && time <= medals.bronze) return 'Bronze';
+  if (typeof medals.gold === 'number' && time <= medals.gold) return 'gold';
+  if (typeof medals.silver === 'number' && time <= medals.silver) return 'silver';
+  if (typeof medals.bronze === 'number' && time <= medals.bronze) return 'bronze';
   return null;
 }
 
@@ -39,10 +39,11 @@ export function saveGhostRun(levelId, time, samples) {
   store[levelId] = {
     time,
     samples: samples.map((s) => ({
-      t: Math.round(s.t * 1000) / 1000,
-      x: Math.round(s.x * 1000) / 1000,
-      y: Math.round(s.y * 1000) / 1000,
+      t: Math.round(s.t * 100) / 100,
+      x: Math.round(s.x * 100) / 100,
+      y: Math.round(s.y * 100) / 100,
       f: s.f || 1,
+      s: s.s || 'idle',
     })),
   };
   try {
@@ -80,12 +81,14 @@ export class GhostMethods {
     this._ghostTickCounter = 0;
     this._ghostPlayback = null;
     this.ghostRunner = null;
+    this.ghostGroup = null;
 
     const store = loadGhostStore();
     const saved = store[levelId];
     if (saved && Array.isArray(saved.samples) && saved.samples.length > 0) {
       this._ghostPlayback = saved.samples;
       this.ghostRunner = createGhostMesh();
+      this.ghostGroup = this.ghostRunner;
       const first = saved.samples[0];
       this.ghostRunner.position.set(first.x, first.y, -0.15);
       this.levelGroup.add(this.ghostRunner);
@@ -101,6 +104,7 @@ export class GhostMethods {
         x: this.px,
         y: this.py,
         f: this.facing || 1,
+        s: this.animState || 'idle',
       });
     }
     this._ghostTickCounter++;

@@ -194,7 +194,7 @@ const game = new ObbyGame(document.getElementById('game-canvas'), {
     if (eligible) saveBest(best);
     refreshBestLabels();
     let subtitle;
-    const medalIcon = stats.medal === 'Gold' ? '🥇 Gold' : stats.medal === 'Silver' ? '🥈 Silver' : stats.medal === 'Bronze' ? '🥉 Bronze' : '';
+    const medalIcon = stats.medal === 'gold' ? '🥇 Gold' : stats.medal === 'silver' ? '🥈 Silver' : stats.medal === 'bronze' ? '🥉 Bronze' : '';
     const medalSuffix = medalIcon ? ` · ${medalIcon} Medal` : '';
     if (!eligible) subtitle = `⏭ ${stats.skips} skip${stats.skips > 1 ? 's' : ''} used · not eligible for a best time`;
     else if (isNew) subtitle = `🎉 New personal best!${medalSuffix}`;

@@ -151,13 +151,14 @@ export class WorldMethods {
         const z = p.z ?? -1.65;
         const d = p.d || 0.36;
         const group = new THREE.Group();
-        group.position.set(p.x, p.y, z);
+        group.position.set(p.x, p.y, 0);
         const panelMat = new THREE.MeshStandardMaterial({
           color: p.color || '#0ea5e9',
           roughness: 0.45,
           metalness: 0.15,
         });
         const panel = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, d), panelMat);
+        panel.position.z = z;
         panel.receiveShadow = true;
         group.add(panel);
 
@@ -168,7 +169,7 @@ export class WorldMethods {
         });
         for (let sy = -p.h / 2 + 0.8; sy <= p.h / 2 - 0.8; sy += 1.2) {
           const stripe = new THREE.Mesh(new THREE.BoxGeometry(p.w * 0.92, 0.14, d + 0.05), stripeMat);
-          stripe.position.set(0, sy, 0);
+          stripe.position.set(0, sy, z);
           group.add(stripe);
         }
         this.levelGroup.add(group);

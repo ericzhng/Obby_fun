@@ -264,7 +264,7 @@ export class PhysicsMethods {
       const wantRelease =
         this.jumpBuffer > 0 ||
         down ||
-        (gState.elapsed > 0.12 && this.grappleBuffer > 0);
+        (gState.elapsed > 0.02 && this.grappleBuffer > 0);
       if (wantRelease) {
         const boostDir = moveDir !== 0 ? moveDir : Math.abs(this.vx) > 0.5 ? Math.sign(this.vx) : this.facing;
         if (this.jumpBuffer > 0) {
@@ -278,6 +278,7 @@ export class PhysicsMethods {
           this.vy = Math.max(this.vy, 6.5);
           this.grappleBuffer = 0;
         }
+        this.dashBuffer = 0;
         this.activeGrapple = null;
         this.grappleCooldown = 0.28;
         this.updateGrappleRopeVisual();
@@ -407,7 +408,7 @@ export class PhysicsMethods {
       const p = wr.panel;
       const inX = this.px >= p.x - p.w / 2 && this.px <= p.x + p.w / 2;
       const inY = this.py + 0.9 >= p.y - p.h / 2 && this.py + 0.9 <= p.y + p.h / 2;
-      if (wr.timer <= 0 || !inX || !inY || down || (moveDir !== 0 && moveDir !== wr.dir)) {
+      if (wr.timer <= 0 || !inX || !inY || down || moveDir !== wr.dir) {
         this.activeWallRun = null;
         this.wallRunCooldown = 0.25;
       }
@@ -448,6 +449,7 @@ export class PhysicsMethods {
         this.activeGrapple = { anchor: best, ropeLen, angle, omega, elapsed: 0 };
         this.grappleBuffer = 0;
         this.jumpBuffer = 0;
+        this.dashBuffer = 0;
         this.airDashing = false;
         this.airDashTimer = 0;
         this.updateGrappleRopeVisual();
@@ -1062,14 +1064,17 @@ export class PhysicsMethods {
               sound.bounce();
               this.squash = -1;
               this.spawnBurst(this.px, top + 0.1, '#ec4899', 10);
-            } else if (c.type === 'springboard' && (this.sprinting || this.boostTimer > 0 || Math.abs(this.vx) >= RUN_SPEED * 0.85)) {
+            } else if (c.type === 'springboard') {
+              const fast = this.sprinting || this.boostTimer > 0 || Math.abs(this.vx) >= RUN_SPEED * 0.85;
               const dir = Math.abs(this.vx) > 0.5 ? Math.sign(this.vx) : this.facing;
               this.vy = JUMP_VEL * 1.28;
-              this.vx = dir * Math.max(Math.abs(this.vx), VAULT_BOOST_SPEED * 1.08);
+              if (fast || Math.abs(this.vx) > 0.5) {
+                this.vx = dir * Math.max(Math.abs(this.vx), fast ? VAULT_BOOST_SPEED * 1.08 : RUN_SPEED);
+              }
               this.facing = dir;
               this.onGround = false;
               this.airDashAvailable = true;
-              this.boostTimer = Math.max(this.boostTimer, 0.8);
+              this.boostTimer = Math.max(this.boostTimer, fast ? 0.8 : 0.4);
               sound.bounce();
               this.squash = -0.9;
               this.spawnBurst(this.px, top + 0.1, '#22d3ee', 10);
