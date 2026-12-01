@@ -40,9 +40,13 @@ export class WorldMethods {
 
     // Decorative distant clouds / mountains
     const bgMat = new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.28, roughness: 1 });
-    for (let i = -10; i <= 135; i += 14) {
+    const cloudEnd = (lvl.length || 135) + 20;
+    for (let i = -10; i <= cloudEnd; i += 14) {
+      // follow the course's height so clouds stay in view on tall levels
+      const near = lvl.platforms.filter((p) => p.x !== undefined && p.y !== undefined && Math.abs(p.x - i) < 14);
+      const pathY = near.length ? near.reduce((sum, p) => sum + p.y, 0) / near.length : 0;
       const puff = new THREE.Mesh(new THREE.SphereGeometry(2.5 + (i % 3), 10, 8), bgMat);
-      puff.position.set(i, 12 + (i % 5) * 2.5, -18 - (i % 4) * 3);
+      puff.position.set(i, pathY + 12 + (i % 5) * 2.5, -18 - (i % 4) * 3);
       puff.scale.set(1.8, 0.8, 1);
       this.levelGroup.add(puff);
     }
@@ -120,7 +124,7 @@ export class WorldMethods {
         bar.rotation.z = Math.PI / 2;
         group.add(hub, bar);
         this.levelGroup.add(group);
-        this.spinners.push({ x: p.x, y: p.y, radius: p.radius, speed: p.speed, angle: 0, group });
+        this.spinners.push({ x: p.x, y: p.y, radius: p.radius, speed: p.speed, angle: p.phase || 0, group });
         return;
       }
 

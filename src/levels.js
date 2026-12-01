@@ -1,4 +1,6 @@
-// Level definitions for Easy, Medium, and Hard Obby courses
+import { assembleLevels } from './levels/generate.js';
+
+// Hand-built levels (the generated levels live in ./levels/). Extra stages are appended to these by assembleLevels.
 // Coordinates: X = horizontal progression, Y = vertical height.
 
 function makeStairs(startX, startY, steps, stepW = 1.4, stepH = 0.45, dir = 1, color = '#60a5fa') {
@@ -27,7 +29,7 @@ function K(x, top, w) {
   return { type: 'hazard', x, y: top - 0.4, w, h: 0.8, d: 4 };
 }
 
-export const LEVELS = {
+const HANDMADE = {
   easy: {
     id: 'easy',
     name: 'Sunny Meadow Obby',
@@ -376,3 +378,6 @@ export const LEVELS = {
     ],
   },
 };
+
+// The campaign: these hand-built levels plus sixteen generated ones (see ./levels/), in play order.
+export const LEVELS = assembleLevels(HANDMADE);
