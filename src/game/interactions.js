@@ -102,7 +102,10 @@ export class InteractionMethods {
     // Finish Portal
     if (this.finishMesh) {
       this.finishMesh.portal.material.opacity = 0.35 + 0.2 * Math.sin(this.levelTime * 4);
-      if (Math.abs(this.px - this.finishMesh.x) < 1.4 && Math.abs(this.py - this.finishMesh.y) < 2.2) {
+      // The portal is ~3.6 tall: passing through it counts anywhere between a stumble below its base and the top
+      // of a jump or air dash through the gate (feet up to 4 above the base), not just a walk-in.
+      const portalDy = this.py - this.finishMesh.y;
+      if (Math.abs(this.px - this.finishMesh.x) < 1.4 && portalDy > -2.2 && portalDy < 4.0) {
         this.finished = true;
         sound.victory();
         this.spawnBurst(this.finishMesh.x, this.finishMesh.y + 1.5, '#facc15', 28);
