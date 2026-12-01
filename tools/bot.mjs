@@ -185,16 +185,28 @@ export function createBot() {
     return true;
   }
 
+  // Wait (outside the danger zone) for a safe moment to cross the next sweeper bar. Bars whose zones touch
+  // are crossed as one group; bars with a safe island between them are crossed one at a time.
   function spinnerWait(g) {
-    const ahead = g.spinners.filter((sp) => sp.x + sp.radius > g.px);
-    if (!ahead.length || !g.onGround || st.t >= st.p.delay + 8) return false;
-    const zoneStart = Math.min(...ahead.map((sp) => sp.x - sp.radius - 0.5));
+    if (!g.onGround || st.t >= st.p.delay + 8) return false;
+    const ahead = g.spinners.filter((sp) => sp.x + sp.radius > g.px).sort((p, q) => p.x - q.x);
+    if (!ahead.length) return false;
+    const group = [ahead[0]];
+    for (let i = 1; i < ahead.length; i++) {
+      const last = group[group.length - 1];
+      if (ahead[i].x - ahead[i].radius - (last.x + last.radius) < 1.2) group.push(ahead[i]);
+      else break;
+    }
+    // never stop while still inside a bar's reach (body is 0.36 wide): keep moving to the safe island first
+    if (g.spinners.some((sp) => g.px + 0.45 > sp.x - sp.radius && g.px - 0.45 < sp.x + sp.radius)) return false;
+    const zoneStart = group[0].x - group[0].radius - 0.5;
+    const zoneEnd = group[group.length - 1].x + group[group.length - 1].radius + 0.5;
     if (g.px >= zoneStart || zoneStart - g.px > 2.5) return false;
-    for (let tt = 0; tt < 2.2; tt += 0.05) {
+    for (let tt = 0; tt < (zoneEnd - g.px) / 7 + 0.1; tt += 0.05) {
       const ppx = g.px + 7 * tt;
-      for (const sp of ahead) {
+      for (const sp of group) {
         if (ppx < sp.x - sp.radius - 0.5 || ppx > sp.x + sp.radius + 0.5) continue;
-        if (Math.abs(Math.sin(sp.angle + sp.speed * tt)) < 0.3) return true;
+        if (Math.abs(Math.sin(sp.angle + sp.speed * tt)) < 0.27) return true;
       }
     }
     return false;

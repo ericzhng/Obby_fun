@@ -16,9 +16,11 @@ const { LEVELS } = await import('../src/levels.js');
 
 const { createBot } = await import('./bot.mjs');
 
-function playLevel(id, maxSeconds = 1200) {
+function playLevel(id, maxSeconds = 0) {
   const g = new ObbyGame({}, { onBanner() {}, onPause() {}, onHudUpdate() {} });
   g.loadLevel(id);
+  // simulated-time budget: at least 20 minutes, and 3 seconds per unit of course for the long levels
+  maxSeconds = maxSeconds || Math.max(1200, LEVELS[id].length * 3);
   const bot = createBot();
   let lastFalls = 0;
   const deaths = [];
@@ -41,7 +43,7 @@ function playLevel(id, maxSeconds = 1200) {
   return { ...pickups(), id, stats: bot.stats, finished: false, time: maxSeconds, falls: g.falls, deaths, finishX, maxX };
 }
 
-const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['classic'];
+const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(LEVELS); // default: the whole campaign
 for (const id of ids) {
   const r = playLevel(id);
   const hist = {};
