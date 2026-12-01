@@ -17,7 +17,7 @@ import { ObbyGame } from './game.js';
 import { LEVELS } from './levels.js';
 import { sound } from './audio.js';
 import { settings, saveSettings, resetSettings } from './settings.js';
-import { priceOf } from './shop.js';
+import { priceOf, LEVEL_ORDER } from './shop.js';
 import { askConfirm } from './dialog.js';
 import { createShop } from './shop-ui.js';
 import {
@@ -436,17 +436,53 @@ function offerLevelUnlock(id) {
   shop.open({ level: id });
 }
 
-document.querySelectorAll('.level-card').forEach((card) => {
-  card.addEventListener('click', () => {
-    const id = card.dataset.level;
-    if (!isUnlocked(id)) {
-      offerLevelUnlock(id);
-      return;
+// The cards are generated from the level data, grouped by world (20 levels, so the list scrolls)
+function buildLevelCards() {
+  const wrap = document.getElementById('level-cards');
+  wrap.innerHTML = '';
+  let world = 0;
+  LEVEL_ORDER.forEach((id, index) => {
+    const lvl = LEVELS[id];
+    if (lvl.world !== world) {
+      world = lvl.world;
+      const header = document.createElement('div');
+      header.className = 'world-header';
+      header.textContent = `World ${world} · ${lvl.worldName}`;
+      wrap.appendChild(header);
     }
-    selectedLevel = id;
-    refreshLevelCards();
+    const card = document.createElement('button');
+    card.className = 'level-card';
+    card.dataset.level = id;
+
+    const top = document.createElement('div');
+    top.className = 'level-header';
+    const tag = document.createElement('span');
+    tag.className = `diff-tag ${lvl.difficulty}`;
+    tag.textContent = lvl.difficulty.toUpperCase();
+    const best = document.createElement('span');
+    best.className = 'level-clues';
+    best.id = `best-${id}`;
+    top.append(tag, best);
+
+    const title = document.createElement('h3');
+    title.textContent = `${index + 1}. ${lvl.name}`;
+    const desc = document.createElement('p');
+    desc.textContent = lvl.desc || '';
+    card.append(top, title, desc);
+
+    card.addEventListener('click', () => {
+      if (!isUnlocked(id)) {
+        offerLevelUnlock(id);
+        return;
+      }
+      selectedLevel = id;
+      refreshLevelCards();
+    });
+    wrap.appendChild(card);
   });
-});
+  refreshBestLabels();
+}
+buildLevelCards();
 
 function startLevel(levelId) {
   if (!isUnlocked(levelId)) return;
@@ -464,7 +500,7 @@ function startLevel(levelId) {
   hudLevelName.textContent = lvl.name;
 
   game.loadLevel(levelId);
-  sound.startMusic(levelId);
+  sound.startMusic(lvl.music || levelId);
 }
 
 function openMenu() {

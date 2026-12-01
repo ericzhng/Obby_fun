@@ -8,6 +8,10 @@ const MUSIC = {
   medium: { root: 220.0, bpm: 122, scale: [0, 3, 5, 7, 10] },
   hard: { root: 174.61, bpm: 134, scale: [0, 3, 5, 6, 7, 10] },
   classic: { root: 293.66, bpm: 126, scale: [0, 2, 4, 7, 9] },
+  frost: { root: 329.63, bpm: 100, scale: [0, 3, 5, 7, 10] },
+  ruins: { root: 196.0, bpm: 116, scale: [0, 1, 4, 5, 7, 8] },
+  space: { root: 233.08, bpm: 120, scale: [0, 2, 3, 7, 9] },
+  summit: { root: 261.63, bpm: 140, scale: [0, 2, 4, 5, 7, 9] },
 };
 const ARP = [0, 2, 4, 2, 1, 3, 4, 3, 0, 2, 4, 5, 3, 2, 1, 2];
 const PROGRESSION = [0, 5, 3, 7]; // semitone shift per bar

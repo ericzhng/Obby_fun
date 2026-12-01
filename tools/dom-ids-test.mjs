@@ -13,7 +13,6 @@ for (const k of ['master', 'music', 'sfx', 'camera']) {
   wanted.add(`set-${k}`);
   wanted.add(`val-${k}`);
 }
-for (const id of ['easy', 'medium', 'hard', 'classic']) wanted.add(`best-${id}`);
 // ids passed to renderPills / renderSwatches / renderSettingPills
 for (const m of main.matchAll(/render(?:Pills|Swatches|SettingPills)\(\s*'([^']+)'/g)) wanted.add(m[1]);
 
@@ -24,12 +23,36 @@ if (missing.length) {
   failed = true;
 }
 
+// Level cards are generated from the level data: the data must be complete and consistent
 const { LEVELS } = await import('../src/levels.js');
 const { LEVEL_ORDER } = await import('../src/shop.js');
-const cards = [...html.matchAll(/class="level-card[^"]*"\s+data-level="([^"]+)"/g)].map((m) => m[1]);
-if (JSON.stringify(cards) !== JSON.stringify(LEVEL_ORDER) || JSON.stringify(Object.keys(LEVELS)) !== JSON.stringify(LEVEL_ORDER)) {
-  console.error('FAIL: level cards', cards, 'levels', Object.keys(LEVELS), 'order', LEVEL_ORDER, 'must all match');
+const DIFFICULTIES = ['easy', 'medium', 'hard', 'expert', 'insane'];
+if (JSON.stringify(Object.keys(LEVELS)) !== JSON.stringify(LEVEL_ORDER)) {
+  console.error('FAIL: the level table and the campaign order disagree');
+  failed = true;
+}
+if (!htmlIds.has('level-cards')) {
+  console.error('FAIL: index.html has no #level-cards container');
+  failed = true;
+}
+for (const [id, l] of Object.entries(LEVELS)) {
+  const problems = [];
+  if (!l.name) problems.push('name');
+  if (!l.desc) problems.push('desc');
+  if (!DIFFICULTIES.includes(l.difficulty)) problems.push(`difficulty "${l.difficulty}"`);
+  if (!(l.world >= 1 && l.worldName)) problems.push('world');
+  if (!l.medals || !(l.medals.gold < l.medals.silver && l.medals.silver < l.medals.bronze)) problems.push('medals');
+  if (!(l.length > 100)) problems.push('length');
+  if (problems.length) {
+    console.error(`FAIL: level "${id}" is missing or has bad: ${problems.join(', ')}`);
+    failed = true;
+  }
+}
+// levels of one world are contiguous (the menu groups them under a header)
+const worlds = LEVEL_ORDER.map((id) => LEVELS[id].world);
+if (worlds.some((w, i) => i > 0 && w < worlds[i - 1])) {
+  console.error('FAIL: levels must be ordered by world');
   failed = true;
 }
 if (failed) process.exit(1);
-console.log(`ok: ${wanted.size} element ids resolve; ${cards.length} level cards match the level order`);
+console.log(`ok: ${wanted.size} element ids resolve; ${LEVEL_ORDER.length} levels have complete menu data`);
