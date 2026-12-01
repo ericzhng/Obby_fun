@@ -119,6 +119,7 @@ export class InteractionMethods {
           coinIds: this.coinMeshes.map((co, idx) => (co.taken ? idx : -1)).filter((idx) => idx >= 0),
           clueIds: [...this.foundClues],
         };
+        this.finalizeGhostAndMedal?.(this.pendingVictory);
         this.celebrateTimer = 1.6;
         this.confettiTimer = 0;
         this.shake = 0.12;

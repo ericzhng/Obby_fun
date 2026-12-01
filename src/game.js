@@ -11,6 +11,7 @@ import { WorldMethods } from './game/world.js';
 import { PhysicsMethods } from './game/physics.js';
 import { InteractionMethods } from './game/interactions.js';
 import { EffectMethods } from './game/effects.js';
+import { GhostMethods } from './game/ghost.js';
 import { PHYSICS_STEP, MAX_STEPS_PER_FRAME } from './game/constants.js';
 
 export { PHYSICS_STEP };
@@ -166,6 +167,7 @@ export class ObbyGame {
     this.scene.fog = new THREE.Fog(lvl.fogColor, 38, 125);
 
     this.buildLevelGeometry(lvl);
+    this.initGhostRun(lvl.id);
     this.respawn(true);
     this.notifyHud();
   }
@@ -256,6 +258,7 @@ export class ObbyGame {
     this.updateMotionFeedback(dt); // landing dust, footsteps, speed trail
     this.updateHazards(dt); // sweeper bars, void
     this.updatePickups(dt); // checkpoints, clues, orbs, coins, finish
+    this.updateGhost(); // 20Hz ghost recording & playback
     this.updatePresentation(dt); // character pose, particles, camera, lights
   }
 
@@ -293,4 +296,4 @@ export class ObbyGame {
   }
 }
 
-mixin(ObbyGame, InputMethods, WorldMethods, PhysicsMethods, InteractionMethods, EffectMethods);
+mixin(ObbyGame, InputMethods, WorldMethods, PhysicsMethods, InteractionMethods, EffectMethods, GhostMethods);

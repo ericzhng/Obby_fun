@@ -36,6 +36,7 @@ export const LEVELS = {
     skyBottom: '#bae6fd',
     fogColor: '#bae6fd',
     voidY: -12,
+    medals: { gold: 22, silver: 35, bronze: 55 },
     spawn: { x: 0, y: 2 },
     platforms: [
       // Start zone
@@ -114,6 +115,7 @@ export const LEVELS = {
     skyBottom: '#f97316',
     fogColor: '#4338ca',
     voidY: -14,
+    medals: { gold: 32, silver: 50, bronze: 75 },
     spawn: { x: 0, y: 2 },
     platforms: [
       { type: 'platform', x: 0, y: 0, w: 7, h: 1.4, d: 4.2, color: '#64748b' },
@@ -206,6 +208,7 @@ export const LEVELS = {
     fogColor: '#450a0a',
     voidY: -16,
     lava: true,
+    medals: { gold: 42, silver: 65, bronze: 95 },
     spawn: { x: 0, y: 2 },
     platforms: [
       { type: 'platform', x: 0, y: 0, w: 6.5, h: 1.4, d: 4.0, color: '#292524' },
@@ -302,6 +305,7 @@ export const LEVELS = {
     fogColor: '#fbcfe8',
     voidY: -14,
     lava: true,
+    medals: { gold: 40, silver: 60, bronze: 90 },
     spawn: { x: 0, y: 2 },
     platforms: [
       // Stage 1: warm-up hops
