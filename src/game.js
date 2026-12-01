@@ -192,6 +192,7 @@ export class ObbyGame {
       this.character.root.visible = false;
       this.vx = 0;
       this.vy = 0;
+      this.resetParkourState?.(true);
       return;
     }
     this.dead = false;
@@ -271,6 +272,10 @@ export class ObbyGame {
       sprinting: this.sprinting,
       wallSliding: animState === 'wallSlide',
       climbing: this.onLadder,
+      flowCombo: this.flowCombo || 0,
+      flowTier: this.flowTier || 0,
+      flowTimer: this.flowTimer || 0,
+      flowProgress: Math.max(0, Math.min(1, (this.flowTimer || 0) / 2.8)),
       parkourState: {
         sliding: !!this.sliding,
         vaulting: !!this.vaulting,

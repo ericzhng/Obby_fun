@@ -498,6 +498,9 @@ export class ObbyCharacter {
     let legSwing = 0;
     let torsoLean = 0;
     let bobY = 0;
+    let rigRotX = 0;
+    let rigRotZ = 0;
+    let rigPosY = 0;
 
     if (state === 'idle') {
       bobY = Math.sin(this.animTime * 2.5) * 0.025;
@@ -530,18 +533,57 @@ export class ObbyCharacter {
       const f = 10;
       legSwing = Math.sin(this.animTime * f) * 0.55;
       armSwing = Math.sin(this.animTime * f + Math.PI) * 0.9 - 1.4;
+    } else if (state === 'slide') {
+      rigPosY = -0.45;
+      torsoLean = -0.78;
+      legSwing = 0.95;
+      armSwing = 0.65;
+    } else if (state === 'vault') {
+      rigPosY = 0.12;
+      torsoLean = 0.72;
+      legSwing = -0.85;
+      armSwing = 1.15;
+    } else if (state === 'wallRun') {
+      const f = 16;
+      legSwing = Math.sin(this.animTime * f) * 1.0;
+      armSwing = -legSwing * 0.95;
+      bobY = Math.abs(Math.sin(this.animTime * f)) * 0.08;
+      torsoLean = 0.22;
+      rigRotZ = facingDir * 0.28;
+    } else if (state === 'roll') {
+      rigPosY = 0.55;
+      rigRotX = this.animTime * 16;
+      torsoLean = 0.9;
+      legSwing = 0.9;
+      armSwing = 0.85;
+    } else if (state === 'airDash') {
+      torsoLean = 0.85;
+      legSwing = -0.65;
+      armSwing = 1.25;
+    } else if (state === 'zipline' || state === 'hang') {
+      const f = 8;
+      armSwing = -2.85 + Math.sin(this.animTime * f) * 0.12;
+      legSwing = Math.sin(this.animTime * f) * (state === 'hang' ? 0.35 : 0.15);
+      torsoLean = state === 'zipline' ? 0.18 : 0.05;
+    } else if (state === 'swing') {
+      armSwing = -2.75;
+      legSwing = 0.45;
+      torsoLean = -0.15;
     }
 
+    this.rig.position.y = rigPosY;
+    this.rig.rotation.x = rigRotX;
+    this.rig.rotation.z = rigRotZ;
     this.torsoGroup.position.y = 1.18 + bobY;
     this.torsoGroup.rotation.x = torsoLean;
 
     this.leftLeg.rotation.x = legSwing;
     this.rightLeg.rotation.x = -legSwing;
     this.leftArm.rotation.x = armSwing;
-    this.rightArm.rotation.x = -armSwing;
+    this.rightArm.rotation.x = state === 'zipline' || state === 'hang' || state === 'swing' ? armSwing : -armSwing;
 
     if (this.cape) {
-      this.cape.rotation.x = 0.16 + (state === 'run' ? 0.45 : 0.08) + Math.sin(this.animTime * 8) * 0.06;
+      this.cape.rotation.x = 0.16 + (state === 'run' || state === 'wallRun' || state === 'airDash' ? 0.45 : 0.08) + Math.sin(this.animTime * 8) * 0.06;
     }
   }
 }

@@ -133,7 +133,8 @@ const game = new ObbyGame(document.getElementById('game-canvas'), {
 
     let badge = '';
     const pk = info.parkourState;
-    if (pk?.grappling) badge = '🪝 SWINGING';
+    if ((info.flowCombo || 0) >= 2) badge = `🔥 FLOW x${info.flowCombo}`;
+    else if (pk?.grappling) badge = '🪝 SWINGING';
     else if (pk?.ziplining) badge = '⚡ GRINDING';
     else if (pk?.monkeyBars) badge = '🐒 MONKEY BARS';
     else if (pk?.wallRunning) badge = '🏃 WALL RUN';

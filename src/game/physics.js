@@ -14,6 +14,7 @@ import {
   WALL_COYOTE_TIME,
   WALL_RUN_MAX_TIME,
   WALL_RUN_SPEED,
+  FLOW_DECAY_TIME,
   CLIMB_SPEED,
   PLAYER_HALF_W,
   PLAYER_HEIGHT,
@@ -138,6 +139,7 @@ export class PhysicsMethods {
     this.flowTimer = 0;
     this.flowTier = 0;
     this.lastFlowMove = null;
+    this._flowIdleTimer = 0;
 
     if (clearBuffers) {
       this.jumpBuffer = 0;
@@ -159,6 +161,23 @@ export class PhysicsMethods {
 
   isTraversingParkour() {
     return !!(this.activeWallRun || this.activeZipline || this.activeMonkeyBars || this.activeGrapple);
+  }
+
+  awardFlowMove(moveTag) {
+    this.ensureParkourState();
+    if (!moveTag) return;
+    if (moveTag !== this.lastFlowMove) {
+      this.flowCombo = (this.flowCombo || 0) + 1;
+      this.lastFlowMove = moveTag;
+    }
+    this.flowTimer = FLOW_DECAY_TIME;
+    this._flowIdleTimer = 0;
+    this.flowTier =
+      this.flowCombo >= 9 ? 4 : this.flowCombo >= 6 ? 3 : this.flowCombo >= 4 ? 2 : this.flowCombo >= 2 ? 1 : 0;
+  }
+
+  getFlowSpeedMultiplier() {
+    return 1 + Math.min(0.18, (this.flowCombo || 0) * 0.025);
   }
 
   updateGrappleRopeVisual() {
@@ -875,6 +894,23 @@ export class PhysicsMethods {
           this.heavyLandingStun = 0.22;
           this.vx *= 0.25;
         }
+      }
+    }
+
+    // Decay flow combo & reset if momentum stops
+    if (this.flowTimer > 0) {
+      this.flowTimer = Math.max(0, this.flowTimer - dt);
+      if (this.onGround && Math.abs(this.vx) < 0.5 && !this.sliding && !this.rolling && !this.vaulting) {
+        this._flowIdleTimer = (this._flowIdleTimer || 0) + dt;
+        if (this._flowIdleTimer >= 0.35) this.flowTimer = 0;
+      } else {
+        this._flowIdleTimer = 0;
+      }
+      if (this.flowTimer <= 0) {
+        this.flowCombo = 0;
+        this.flowTier = 0;
+        this.lastFlowMove = null;
+        this._flowIdleTimer = 0;
       }
     }
 

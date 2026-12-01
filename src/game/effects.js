@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { sound } from '../audio.js';
 import { settings } from '../settings.js';
+import { WALK_SPEED, RUN_SPEED } from './constants.js';
 
 export class EffectMethods {
   buildEffectAssets() {
@@ -16,6 +17,10 @@ export class EffectMethods {
     this.trailMats = {
       sprint: new THREE.MeshBasicMaterial({ color: '#bae6fd' }),
       boost: new THREE.MeshBasicMaterial({ color: '#fde047' }),
+      flow1: new THREE.MeshBasicMaterial({ color: '#38bdf8' }),
+      flow2: new THREE.MeshBasicMaterial({ color: '#22d3ee' }),
+      flow3: new THREE.MeshBasicMaterial({ color: '#a855f7' }),
+      flow4: new THREE.MeshBasicMaterial({ color: '#facc15' }),
     };
 
     // Landing indicator: drop beam + target ring + ground disc
@@ -156,9 +161,12 @@ export class EffectMethods {
   spawnTrail(boost) {
     // Colour comes from the equipped trail cosmetic
     const kind = (this.charConfig && this.charConfig.trail) || 'default';
+    const flowTier = this.flowTier || 0;
     let mat;
     if (kind === 'default') {
-      mat = boost ? this.trailMats.boost : this.trailMats.sprint;
+      if (boost) mat = this.trailMats.boost;
+      else if (flowTier >= 1 && flowTier <= 4) mat = this.trailMats[`flow${flowTier}`];
+      else mat = this.trailMats.sprint;
     } else {
       let color;
       if (kind === 'fire') color = boost ? '#fef08a' : '#fb923c';
@@ -276,7 +284,15 @@ export class EffectMethods {
     // Update character transform & animation
     this.character.root.position.set(this.px, this.py, 0);
     let animState = 'idle';
-    if (this.onLadder) animState = Math.abs(this.vy) > 0.2 ? 'climb' : 'idle';
+    if (this.activeGrapple) animState = 'swing';
+    else if (this.activeZipline) animState = 'zipline';
+    else if (this.activeMonkeyBars) animState = 'hang';
+    else if (this.activeWallRun) animState = 'wallRun';
+    else if (this.rolling) animState = 'roll';
+    else if (this.vaulting) animState = 'vault';
+    else if (this.sliding) animState = 'slide';
+    else if (this.airDashing) animState = 'airDash';
+    else if (this.onLadder) animState = Math.abs(this.vy) > 0.2 ? 'climb' : 'idle';
     else if (this.wallSlideDir !== 0) animState = 'wallSlide';
     else if (!this.onGround) animState = this.vy > 0 ? 'jump' : 'fall';
     else if (Math.abs(this.vx) > 0.6) animState = this.sprinting ? 'run' : 'walk';
@@ -299,8 +315,10 @@ export class EffectMethods {
   }
 
   updateCamera(dt) {
-    // Smooth 3D follow camera
-    let camTargetX = this.px + this.facing * 2.4;
+    // Smooth 3D follow camera with speed-reactive lookahead, FOV, and wall-run lean
+    const vxAbs = Math.abs(this.vx || 0);
+    const speedLead = Math.max(-3.6, Math.min(3.6, (this.vx || 0) * 0.24));
+    let camTargetX = this.px + this.facing * 2.4 + speedLead;
     const camTargetY = this.py + 3.4;
 
     // Dramatic zoom as the finish portal approaches
@@ -311,10 +329,22 @@ export class EffectMethods {
       zoomT = zoomT * zoomT * (3 - 2 * zoomT);
       camTargetX += (this.finishMesh.x - camTargetX) * 0.3 * zoomT;
     }
-    const targetFov = 48 - 10 * zoomT * Math.min(1.5, settings.effects);
+    const speedRatio = Math.max(0, Math.min(1, (vxAbs - WALK_SPEED) / (RUN_SPEED * 1.35 - WALK_SPEED)));
+    const flowBonus = Math.min(2.5, (this.flowTier || 0) * 0.6);
+    const fxScale = Math.min(1.5, settings.effects);
+    const speedFov = (speedRatio * 6.5 + flowBonus * speedRatio) * fxScale;
+    const targetFov = Math.min(58, 48 + speedFov - 10 * zoomT * fxScale);
     if (Math.abs(this.camera.fov - targetFov) > 0.01) {
       this.camera.fov += (targetFov - this.camera.fov) * (1 - Math.exp(-dt * 4));
       this.camera.updateProjectionMatrix();
+    }
+    const targetLean = this.activeWallRun ? this.activeWallRun.dir * 0.055 * fxScale : 0;
+    this.camLean = this.camLean || 0;
+    if (this.snapCamera) {
+      this.camLean = targetLean;
+    } else {
+      const leanRate = targetLean === 0 ? 16 : 10;
+      this.camLean += (targetLean - this.camLean) * (1 - Math.exp(-dt * leanRate));
     }
     if (this.finishMesh) this.finishMesh.portal.scale.setScalar(1 + 0.12 * zoomT);
     this.camera.position.x -= this.camOffX;
@@ -337,6 +367,7 @@ export class EffectMethods {
     this.camera.position.y += this.camOffY;
     this.camera.position.z = 16.5 * settings.camera;
     this.camera.lookAt(this.camera.position.x * 0.98 + this.px * 0.02, this.py + 1.5, 0);
+    this.camera.rotation.z = this.camLean || 0;
   }
 
   updateDead(dt) {
