@@ -1,8 +1,25 @@
 // Keyboard / touch input, pausing and stage skipping.
 import { sound } from '../audio.js';
+import { settings } from '../settings.js';
 import { DOUBLE_TAP_MS } from './constants.js';
 
 export class InputMethods {
+  isShiftHeld() {
+    return !!(this.keys['ShiftLeft'] || this.keys['ShiftRight']);
+  }
+
+  isDownHeld() {
+    return !!(this.keys['ArrowDown'] || this.keys['KeyS']);
+  }
+
+  isJumpHeld() {
+    return !!(this.keys['ArrowUp'] || this.keys['KeyW'] || this.keys['Space']);
+  }
+
+  isActionHeld() {
+    return !!(this.keys['KeyE'] || this.keys['KeyF']);
+  }
+
   bindEvents() {
     window.addEventListener('resize', () => this.handleResize());
 
@@ -15,6 +32,15 @@ export class InputMethods {
     });
     window.addEventListener('keyup', (e) => this.releaseKey(e.code));
     window.addEventListener('blur', () => {
+      for (const k of Object.keys(this.keys)) this.keys[k] = false;
+      this.sprinting = false;
+      this._doubleTapSprinting = false;
+      this._sprintFromHold = false;
+      this.jumpBuffer = 0;
+      this.slideBuffer = 0;
+      this.dashBuffer = 0;
+      this.grappleBuffer = 0;
+      this.rollBuffer = 0;
       if (this.running && !this.finished && !this.paused) this.setPaused(true);
     });
   }
@@ -27,32 +53,63 @@ export class InputMethods {
     }
     if (this.paused || this.finished) return;
 
+    this.ensureParkourState?.();
+    const wasShiftHeld = this.isShiftHeld();
+
     if (!this.keys[code]) {
       const now = performance.now();
       if (code === 'ArrowLeft' || code === 'KeyA') {
-        if (now - this.lastTap.left < DOUBLE_TAP_MS) {
+        if (this.lastTap.left > 0 && now - this.lastTap.left < DOUBLE_TAP_MS) {
           this.sprinting = true;
           this.sprintDir = -1;
+          this._doubleTapSprinting = true;
+          this._sprintFromHold = false;
           sound.sprint();
         }
         this.lastTap.left = now;
       } else if (code === 'ArrowRight' || code === 'KeyD') {
-        if (now - this.lastTap.right < DOUBLE_TAP_MS) {
+        if (this.lastTap.right > 0 && now - this.lastTap.right < DOUBLE_TAP_MS) {
           this.sprinting = true;
           this.sprintDir = 1;
+          this._doubleTapSprinting = true;
+          this._sprintFromHold = false;
           sound.sprint();
         }
         this.lastTap.right = now;
       }
 
-      if (code === 'ArrowUp' || code === 'KeyW' || code === 'Space') {
-        this.jumpBuffer = 0.15;
+      if (!this.dead) {
+        if (code === 'ArrowUp' || code === 'KeyW' || code === 'Space') {
+          this.jumpBuffer = 0.15;
+        }
+        if (code === 'ArrowDown' || code === 'KeyS') {
+          this.slideBuffer = 0.16;
+          this.rollBuffer = 0.22;
+        }
+        if (code === 'KeyE' || code === 'KeyC') {
+          this.dashBuffer = 0.15;
+        }
+        if (code === 'KeyE' || code === 'KeyF') {
+          this.grappleBuffer = 0.15;
+        }
+        if (
+          (code === 'ShiftLeft' || code === 'ShiftRight') &&
+          !wasShiftHeld &&
+          !this.onGround &&
+          !this.onLadder &&
+          !(typeof this.isTraversingParkour === 'function' && this.isTraversingParkour())
+        ) {
+          this.dashBuffer = 0.15;
+        }
       }
     }
 
     this.keys[code] = true;
 
-    if (code === 'KeyR') this.respawn(true); // manual restart from checkpoint: no fall, no effects
+    if (code === 'KeyR') {
+      this.respawn(true); // manual restart from checkpoint: no fall, no effects
+      this.resetParkourState?.(true);
+    }
     if (code === 'KeyK') this.skipStage();
   }
 
@@ -62,8 +119,27 @@ export class InputMethods {
       this.vy *= 0.5; // short tap = short hop
       this.canCutJump = false;
     }
-    if ((code === 'ArrowLeft' || code === 'KeyA') && this.sprintDir === -1) this.sprinting = false;
-    if ((code === 'ArrowRight' || code === 'KeyD') && this.sprintDir === 1) this.sprinting = false;
+    if ((code === 'ArrowLeft' || code === 'KeyA') && this.sprintDir === -1) {
+      this.sprinting = false;
+      this._doubleTapSprinting = false;
+      this._sprintFromHold = false;
+    }
+    if ((code === 'ArrowRight' || code === 'KeyD') && this.sprintDir === 1) {
+      this.sprinting = false;
+      this._doubleTapSprinting = false;
+      this._sprintFromHold = false;
+    }
+    if (
+      (code === 'ShiftLeft' || code === 'ShiftRight') &&
+      this._sprintFromHold &&
+      !this._doubleTapSprinting &&
+      !settings.autoSprint &&
+      !this.touchRun &&
+      !this.isShiftHeld()
+    ) {
+      this.sprinting = false;
+      this._sprintFromHold = false;
+    }
   }
 
   setPaused(v) {
@@ -72,6 +148,13 @@ export class InputMethods {
     if (v) {
       for (const k of Object.keys(this.keys)) this.keys[k] = false;
       this.sprinting = false;
+      this._doubleTapSprinting = false;
+      this._sprintFromHold = false;
+      this.jumpBuffer = 0;
+      this.slideBuffer = 0;
+      this.dashBuffer = 0;
+      this.grappleBuffer = 0;
+      this.rollBuffer = 0;
     }
     this.callbacks.onPause?.(v);
   }
@@ -98,6 +181,7 @@ export class InputMethods {
     this.vy = 0;
     this.onLadder = false;
     this.resetCrumbles();
+    this.resetParkourState?.(true);
     sound.checkpoint();
     this.spawnBurst(this.px, this.py + 1, '#60a5fa', 14);
     this.callbacks.onBanner?.('⏭ Stage skipped', 'good');

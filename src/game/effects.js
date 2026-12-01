@@ -241,7 +241,11 @@ export class EffectMethods {
     // Landing impact, footsteps
     if (this.onGround && !this.wasGround && this.preVy < -6 && !this.onLadder) {
       const impact = -this.preVy;
-      this.squash = Math.min(1, impact / 22);
+      if (!this.rolling && !this.rollJustLanded) {
+        this.squash = Math.min(1, impact / 22);
+      } else {
+        this.squash = 0;
+      }
       this.spawnBurst(this.px - 0.3, this.py + 0.05, '#e2e8f0', Math.min(8, 2 + Math.floor(impact / 5)));
       this.spawnBurst(this.px + 0.3, this.py + 0.05, '#e2e8f0', Math.min(8, 2 + Math.floor(impact / 5)));
       sound.land(impact);

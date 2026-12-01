@@ -132,7 +132,12 @@ const game = new ObbyGame(document.getElementById('game-canvas'), {
     setText(hudCoins, `${info.coins} / ${info.totalCoins}`);
 
     let badge = '';
-    if (info.airJumps > 0) badge = '🌀 DOUBLE JUMP READY';
+    const pk = info.parkourState;
+    if (pk?.airDashing) badge = '💨 AIR DASH';
+    else if (pk?.rolling) badge = '🤸 LANDING ROLL';
+    else if (pk?.vaulting) badge = '🏃 LEDGE VAULT';
+    else if (pk?.sliding) badge = '⚡ SLIDING';
+    else if (info.airJumps > 0) badge = '🌀 DOUBLE JUMP READY';
     else if (info.sprinting) badge = '⚡ SPRINTING';
     else if (info.wallSliding) badge = '🧗 WALL SLIDE';
     else if (info.climbing) badge = '🪜 CLIMBING';
@@ -586,6 +591,10 @@ const DEATH_OPTIONS = [
   { v: 0.45, label: 'Normal' },
   { v: 0.8, label: 'Long' },
 ];
+const AUTO_SPRINT_OPTIONS = [
+  { v: false, label: 'Off' },
+  { v: true, label: 'On' },
+];
 
 function renderSettingPills(containerId, options, key) {
   const el = document.getElementById(containerId);
@@ -612,6 +621,7 @@ function renderSettings() {
   renderSettingPills('set-effects', EFFECT_OPTIONS, 'effects');
   renderSettingPills('set-landing', LANDING_OPTIONS, 'landing');
   renderSettingPills('set-deathbeat', DEATH_OPTIONS, 'deathBeat');
+  renderSettingPills('set-autosprint', AUTO_SPRINT_OPTIONS, 'autoSprint');
   renderSettingPills('set-touch', TOUCH_OPTIONS, 'touch');
   if (typeof applyTouchControls === 'function') applyTouchControls();
 }

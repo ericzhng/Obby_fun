@@ -13,11 +13,12 @@ export class InteractionMethods {
       if (Math.abs(barEndZ) < 0.55) {
         const minX = Math.min(s.x - Math.abs(Math.cos(s.angle) * s.radius), barEndX);
         const maxX = Math.max(s.x + Math.abs(Math.cos(s.angle) * s.radius), barEndX);
+        const ph = typeof this.getPlayerHeight === 'function' ? this.getPlayerHeight() : PLAYER_HEIGHT;
         if (
           this.px + PLAYER_HALF_W > minX &&
           this.px - PLAYER_HALF_W < maxX &&
           this.py < s.y + 0.25 &&
-          this.py + PLAYER_HEIGHT > s.y - 0.25
+          this.py + ph > s.y - 0.25
         ) {
           this.respawn(false);
           break;
@@ -74,6 +75,7 @@ export class InteractionMethods {
         if (o.cooldown <= 0) o.group.visible = true;
       } else if (Math.hypot(this.px - o.x, this.py + 0.9 - o.y) < 1.2) {
         this.airJumps = 1;
+        this.airDashAvailable = true;
         o.cooldown = 3;
         o.group.visible = false;
         sound.checkpoint();

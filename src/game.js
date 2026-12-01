@@ -215,6 +215,7 @@ export class ObbyGame {
     this.wallSlideDir = 0;
     this.sprinting = false;
     this.standingPlatform = null;
+    this.resetParkourState?.(true);
   }
 
   loop(now) {
@@ -270,6 +271,14 @@ export class ObbyGame {
       sprinting: this.sprinting,
       wallSliding: animState === 'wallSlide',
       climbing: this.onLadder,
+      parkourState: {
+        sliding: !!this.sliding,
+        vaulting: !!this.vaulting,
+        airDashing: !!this.airDashing,
+        rolling: !!this.rolling,
+        wallCoyote: (this.wallCoyoteTimer || 0) > 0,
+        heavyLandingStun: (this.heavyLandingStun || 0) > 0,
+      },
     });
   }
 }

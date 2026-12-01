@@ -10,6 +10,7 @@ export const DEFAULTS = {
   camera: 1, // camera distance multiplier, 0.7 (close) .. 1.3 (far)
   deathBeat: 0.45, // seconds of slow-motion debris before respawning
   touch: 'auto', // on-screen controls: 'auto' (touch devices only) | 'on' | 'off'
+  autoSprint: false, // automatically sprint when moving horizontally
 };
 
 const LANDING_MODES = ['off', 'subtle', 'full'];
@@ -29,6 +30,7 @@ export function sanitizeSettings(raw) {
     camera: num(r.camera, 0.7, 1.3, DEFAULTS.camera),
     deathBeat: num(r.deathBeat, 0.05, 2, DEFAULTS.deathBeat),
     touch: TOUCH_MODES.includes(r.touch) ? r.touch : DEFAULTS.touch,
+    autoSprint: typeof r.autoSprint === 'boolean' ? r.autoSprint : DEFAULTS.autoSprint,
   };
 }
 
